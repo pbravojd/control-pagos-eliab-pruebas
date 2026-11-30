@@ -1055,10 +1055,10 @@ export async function createStudent(input: CreateStudentInput): Promise<Student>
     return created;
   }
 
+  // full_name is a generated column in Supabase; only its source columns may be inserted.
   const studentPayload: Record<string, unknown> = {
     first_names,
     last_names,
-    full_name,
     active: true,
   };
   if (input.dni?.trim()) studentPayload.dni = input.dni.trim();
@@ -1225,7 +1225,7 @@ export async function updateStudent(
       updates.first_names,
       updates.last_names
     );
-    if (updates.full_name !== undefined) studentPayload.full_name = split.full_name;
+    // full_name is generated from first_names + last_names; never update it directly.
     if (updates.first_names !== undefined || updates.full_name !== undefined) {
       studentPayload.first_names = split.first_names;
     }
