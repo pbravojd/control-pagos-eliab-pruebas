@@ -153,6 +153,8 @@ function splitFullName(
 function isInactiveEnrollmentStatus(status: string | null | undefined): boolean {
   const normalized = (status ?? '').trim().toLowerCase();
   return (
+    normalized === 'trasladado' ||
+    normalized === 'transferred' ||
     normalized === 'retirado' ||
     normalized === 'retirada' ||
     normalized === 'anulado' ||
@@ -961,16 +963,16 @@ async function resolveDefaultSectionId(
 ): Promise<string | null> {
   const { data, error } = await supabase
     .from('sections')
-    .select('id, active')
+    .select('id')
     .eq('grade_id', gradeId)
+    .eq('active', true)
     .order('name', { ascending: true });
 
   if (error || !data || data.length === 0) {
     return null;
   }
 
-  const activeSection = data.find((s) => Boolean(s.active));
-  return (activeSection ?? data[0]).id as string;
+  return data[0].id as string;
 }
 
 async function resolveActiveSchoolYearId(supabase: SupabaseClient): Promise<string | null> {
@@ -1140,23 +1142,26 @@ export async function updateStudent(
 
     let nextEnrollments = existing.enrollments;
     if (updates.grade_id !== undefined || updates.section_id !== undefined) {
-      const targetGradeId = updates.grade_id ?? existing.grade_id;
-      const targetSectionId = updates.section_id ?? existing.section_id;
-      const newEnrollment = buildPreviewEnrollment(id, targetGradeId, targetSectionId);
-      if (existing.current_enrollment) {
-        nextEnrollments = existing.enrollments.map((e) =>
-          e.id === existing.current_enrollment?.id
-            ? {
-                ...e,
-                grade_id: targetGradeId,
-                section_id: newEnrollment.section_id,
-                grades: newEnrollment.grades,
-                sections: newEnrollment.sections,
-              }
-            : e
-        );
-      } else if (targetGradeId) {
-        nextEnrollments = [newEnrollment];
+      const currentEnrollment = existing.current_enrollment;
+      const targetGradeId = updates.grade_id ?? currentEnrollment?.grade_id ?? existing.grade_id;
+      const targetSectionId = updates.section_id ?? currentEnrollment?.section_id ?? existing.section_id;
+      if (targetGradeId) {
+        const newEnrollment = buildPreviewEnrollment(id, targetGradeId, targetSectionId);
+        if (
+          currentEnrollment &&
+          currentEnrollment.grade_id === targetGradeId &&
+          currentEnrollment.section_id === newEnrollment.section_id
+        ) {
+          nextEnrollments = existing.enrollments;
+        } else {
+          const archivedEnrollments = currentEnrollment
+            ? existing.enrollments.map((e) =>
+                e.id === currentEnrollment.id ? { ...e, status: 'trasladado' } : e
+              )
+            : existing.enrollments;
+          newEnrollment.school_year_id = currentEnrollment?.school_year_id ?? newEnrollment.school_year_id;
+          nextEnrollments = [...archivedEnrollments, newEnrollment];
+        }
       }
     }
 
@@ -1192,24 +1197,6 @@ export async function updateStudent(
     };
     current[index] = updated;
     savePreviewStudents(current);
-
-    if (currentEnrollment) {
-      const summary = toStudentSummary(updated);
-      savePreviewObligations(
-        getPreviewObligations().map((ob) =>
-          ob.student_id === id
-            ? {
-                ...ob,
-                grade_id: currentEnrollment.grade_id,
-                section_id: currentEnrollment.section_id || null,
-                student: summary,
-                grade: currentEnrollment.grades,
-                section: currentEnrollment.sections,
-              }
-            : ob
-        )
-      );
-    }
 
     return updated;
   }
@@ -1263,51 +1250,52 @@ export async function updateStudent(
       throw new Error(`No se pudo consultar la matrícula del alumno: ${enrollFetchError.message}`);
     }
 
-    const activeRow =
-      (existingRows ?? []).find((r) => !isInactiveEnrollmentStatus(r.status as string)) ??
-      (existingRows ?? [])[0];
+    const rows = existingRows ?? [];
+    const schoolYearId =
+      updates.school_year_id ||
+      (await resolveActiveSchoolYearId(supabase)) ||
+      rows.find((r) => r.status === 'activo')?.school_year_id ||
+      rows[0]?.school_year_id;
 
-    if (activeRow) {
-      const targetGradeId = (updates.grade_id ?? activeRow.grade_id) as string;
-      let targetSectionId = updates.section_id;
-      if (updates.grade_id !== undefined && updates.grade_id !== activeRow.grade_id && !targetSectionId) {
-        targetSectionId = (await resolveDefaultSectionId(supabase, targetGradeId)) ?? undefined;
+    if (!schoolYearId) {
+      throw new Error('No se encontró un año escolar para registrar la matrícula.');
+    }
+
+    const currentYearEnrollment = rows.find(
+      (r) => r.school_year_id === schoolYearId && r.status === 'activo'
+    );
+    const targetGradeId =
+      updates.grade_id ?? currentYearEnrollment?.grade_id ?? undefined;
+
+    if (!targetGradeId) {
+      throw new Error('Selecciona un grado para la nueva matrícula.');
+    }
+
+    let targetSectionId =
+      updates.section_id !== undefined
+        ? updates.section_id || null
+        : currentYearEnrollment?.section_id ?? null;
+
+    if (
+      !targetSectionId ||
+      (updates.grade_id !== undefined && updates.grade_id !== currentYearEnrollment?.grade_id)
+    ) {
+      targetSectionId =
+        (await resolveDefaultSectionId(supabase, targetGradeId)) ?? targetSectionId;
+    }
+
+    const { error: enrollmentChangeError } = await supabase.rpc(
+      'change_student_enrollment',
+      {
+        p_student_id: id,
+        p_school_year_id: schoolYearId,
+        p_grade_id: targetGradeId,
+        p_section_id: targetSectionId,
       }
+    );
 
-      const enrollmentPayload: Record<string, unknown> = {};
-      if (updates.grade_id !== undefined) enrollmentPayload.grade_id = targetGradeId;
-      if (targetSectionId !== undefined) enrollmentPayload.section_id = targetSectionId;
-
-      if (Object.keys(enrollmentPayload).length > 0) {
-        const { error: enrollUpdateError } = await supabase
-          .from('enrollments')
-          .update(enrollmentPayload)
-          .eq('id', activeRow.id);
-
-        if (enrollUpdateError) {
-          throw new Error(`No se pudo actualizar la matrícula: ${enrollUpdateError.message}`);
-        }
-      }
-    } else if (updates.grade_id) {
-      const sectionId =
-        updates.section_id || (await resolveDefaultSectionId(supabase, updates.grade_id));
-      const schoolYearId =
-        updates.school_year_id || (await resolveActiveSchoolYearId(supabase));
-
-      const enrollmentPayload: Record<string, unknown> = {
-        student_id: id,
-        grade_id: updates.grade_id,
-      };
-      if (sectionId) enrollmentPayload.section_id = sectionId;
-      if (schoolYearId) enrollmentPayload.school_year_id = schoolYearId;
-
-      const { error: enrollInsertError } = await supabase
-        .from('enrollments')
-        .insert(enrollmentPayload);
-
-      if (enrollInsertError) {
-        throw new Error(`No se pudo registrar la matrícula: ${enrollInsertError.message}`);
-      }
+    if (enrollmentChangeError) {
+      throw new Error(`No se pudo cambiar la matrícula: ${enrollmentChangeError.message}`);
     }
   }
 
