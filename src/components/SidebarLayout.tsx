@@ -19,7 +19,7 @@ interface SidebarLayoutProps {
   currentView: AppView;
   onNavigate: (view: AppView) => void;
   userEmail: string | null;
-  userRole: UserRole;
+  userRole: UserRole | null;
   isPreviewMode: boolean;
   onSignOut: () => void;
   onOpenGuide: () => void;
@@ -111,7 +111,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold text-slate-800">{userEmail}</p>
-                <p className="text-[11px] text-slate-500">{ROLE_LABELS[userRole]}</p>
+                <p className="text-[11px] text-slate-500">{userRole ? ROLE_LABELS[userRole] : 'Acceso no habilitado'}</p>
               </div>
               <button
                 type="button"

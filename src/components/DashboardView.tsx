@@ -20,9 +20,10 @@ import {
   isPaymentAnnulled,
   isPensionConcept,
 } from '../lib/constants';
-import type { AppView, Grade, Payment, Student, StudentObligation } from '../types';
+import type { AppView, Grade, Payment, Student, StudentObligation, UserRole } from '../types';
 
 interface DashboardViewProps {
+  userRole: UserRole;
   grades: Grade[];
   students: Student[];
   obligations: StudentObligation[];
@@ -34,6 +35,7 @@ interface DashboardViewProps {
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
+  userRole,
   grades,
   students,
   obligations,
@@ -166,7 +168,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* Preview mode helper bar (only when Supabase is not connected yet) */}
-      {isPreviewMode && (
+      {isPreviewMode && userRole === 'administrador' && (
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-slate-900">
@@ -245,8 +247,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Big Friendly Action Buttons */}
-      <section aria-labelledby="quick-actions-heading">
+      {/* Administrative quick actions */}
+      {userRole === 'administrador' && <section aria-labelledby="quick-actions-heading">
         <h3 id="quick-actions-heading" className="text-base font-bold text-slate-900">
           Acciones rápidas
         </h3>
@@ -307,7 +309,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </button>
         </div>
-      </section>
+      </section>}
 
       {/* Recent Payments */}
       <section className="rounded-2xl border border-slate-200 bg-white">
@@ -333,13 +335,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <p className="mt-1 text-sm text-slate-500">
               Registra un alumno primero y luego presiona &laquo;Registrar pago&raquo;.
             </p>
-            <button
+            {userRole === 'administrador' && <button
               type="button"
               onClick={() => onNavigate(students.length === 0 ? 'students' : 'register-payment')}
               className="mt-4 inline-flex items-center justify-center rounded-xl bg-[#003B82] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#002D66] min-h-[44px]"
             >
               {students.length === 0 ? 'Registrar primer alumno' : 'Registrar primer pago'}
-            </button>
+            </button>}
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">

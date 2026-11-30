@@ -18,6 +18,7 @@ import { PaymentReceiptModal } from './PaymentReceiptModal';
 import type { Grade, Payment, Student } from '../types';
 
 interface PaymentsQueryViewProps {
+  canManagePayments: boolean;
   grades: Grade[];
   students: Student[];
   payments: Payment[];
@@ -25,6 +26,7 @@ interface PaymentsQueryViewProps {
 }
 
 export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
+  canManagePayments,
   grades,
   students,
   payments,
@@ -381,7 +383,7 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
                             <Download className="h-3.5 w-3.5" />
                           </button>
 
-                          {!annulled && (
+                          {canManagePayments && !annulled && (
                             <button
                               type="button"
                               onClick={() => handleOpenAnnul(payment)}
@@ -405,7 +407,7 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
       </div>
 
       {/* Annulment Reason Modal */}
-      {annulTarget && (
+      {canManagePayments && annulTarget && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
           role="dialog"

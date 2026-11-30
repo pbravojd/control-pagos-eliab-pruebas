@@ -26,8 +26,8 @@ import {
   loadFictionalPreviewData,
   updateStudent,
 } from './lib/dataService';
-import { resolveUserRole } from './lib/roles';
 import { getSupabaseClient, initSupabase, isSupabaseConfigured } from './lib/supabase';
+import { canAccessView } from './lib/roles';
 import type {
   AppView,
   Grade,
@@ -45,7 +45,7 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [supabaseReady, setSupabaseReady] = useState<boolean>(false);
   const [authChecked, setAuthChecked] = useState<boolean>(false);
-  const [userRole, setUserRole] = useState<UserRole>('administrador');
+  const [userRole, setUserRole] = useState<UserRole | null>(null);
 
   const [currentView, setCurrentView] = useState<AppView>('dashboard');
   const [paymentPrefill, setPaymentPrefill] = useState<PaymentPrefill | null>(null);
@@ -70,34 +70,41 @@ export default function App() {
       setSupabaseReady(configured);
 
       if (!configured || !client) {
+        setSession(null);
+        setUserRole('administrador'); // Local preview only.
         setAuthChecked(true);
         return;
       }
 
-      client.auth.getSession().then(({ data }) => {
+      const resolveProfileRole = async (activeSession: Session | null): Promise<UserRole | null> => {
+        if (!activeSession) return null;
+        const { data, error } = await client
+          .from('user_profiles')
+          .select('role, active')
+          .eq('id', activeSession.user.id)
+          .maybeSingle();
+        if (error || !data || data.active !== true) return null;
+        const role = data.role;
+        return role === 'administrador' || role === 'docente' || role === 'padre_de_familia' ? role : null;
+      };
+
+      client.auth.getSession().then(async ({ data }) => {
         if (!mounted) return;
         const activeSession = data.session ?? null;
         setSession(activeSession);
-        setUserRole(
-          resolveUserRole(
-            activeSession?.user?.app_metadata,
-            activeSession?.user?.user_metadata
-          )
-        );
+        setUserRole(await resolveProfileRole(activeSession));
         setAuthChecked(true);
       });
 
       const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => {
+        setAuthChecked(false);
         setSession(nextSession ?? null);
-        setUserRole(
-          resolveUserRole(
-            nextSession?.user?.app_metadata,
-            nextSession?.user?.user_metadata
-          )
-        );
-        setAuthChecked(true);
+        void resolveProfileRole(nextSession ?? null).then((role) => {
+          if (!mounted) return;
+          setUserRole(role);
+          setAuthChecked(true);
+        });
       });
-
       unsubscribe = () => listener.subscription.unsubscribe();
     });
 
@@ -107,19 +114,28 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!authChecked) return;
+    if (!canAccessView(userRole, currentView)) {
+      setCurrentView('dashboard');
+    }
+  }, [authChecked, userRole, currentView]);
+
   const loadAllData = useCallback(async () => {
+    if (supabaseReady && userRole === null) return;
     setLoadingData(true);
     setDataError(null);
     try {
-      const [seededGrades, loadedSections, loadedYears, loadedStudents, loadedObligations] =
-        await Promise.all([
-          ensureGradesSeeded(),
-          fetchSections(),
-          fetchSchoolYears(),
-          fetchStudents(),
-          fetchObligations(),
-        ]);
-      const loadedPayments = await fetchPayments(loadedYears);
+      const isAdmin = !supabaseReady || userRole === 'administrador';
+      const canSeeFinance = isAdmin || userRole === 'padre_de_familia';
+      const [seededGrades, loadedSections, loadedYears, loadedStudents] = await Promise.all([
+        ensureGradesSeeded(),
+        isAdmin ? fetchSections() : Promise.resolve<Section[]>([]),
+        canSeeFinance ? fetchSchoolYears() : Promise.resolve<SchoolYear[]>([]),
+        canSeeFinance ? fetchStudents() : Promise.resolve<Student[]>([]),
+      ]);
+      const loadedObligations = canSeeFinance ? await fetchObligations() : [];
+      const loadedPayments = canSeeFinance ? await fetchPayments(loadedYears) : [];
       setGrades(seededGrades);
       setSections(loadedSections);
       setSchoolYears(loadedYears);
@@ -135,7 +151,7 @@ export default function App() {
     } finally {
       setLoadingData(false);
     }
-  }, []);
+  }, [supabaseReady, userRole]);
 
   useEffect(() => {
     if (!authChecked) return;
@@ -148,8 +164,12 @@ export default function App() {
       setPayments([]);
       return;
     }
+    if (supabaseReady && userRole === null) {
+      setGrades([]); setSections([]); setSchoolYears([]); setStudents([]); setObligations([]); setPayments([]);
+      return;
+    }
     loadAllData();
-  }, [authChecked, supabaseReady, session, loadAllData]);
+  }, [authChecked, supabaseReady, session, userRole, loadAllData]);
 
   const handleSignOut = async () => {
     const client = getSupabaseClient();
@@ -159,13 +179,14 @@ export default function App() {
   };
 
   const refreshFinancialData = useCallback(async () => {
+    if (supabaseReady && userRole !== 'administrador' && userRole !== 'padre_de_familia') return;
     const [freshObligations, freshPayments] = await Promise.all([
       fetchObligations(),
       fetchPayments(schoolYears),
     ]);
     setObligations(freshObligations);
     setPayments(freshPayments);
-  }, [schoolYears]);
+  }, [schoolYears, supabaseReady, userRole]);
 
   const handleCreateStudent = async (input: {
     full_name: string;
@@ -287,6 +308,26 @@ export default function App() {
     );
   }
 
+  if (supabaseReady && session && userRole === null) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <h1 className="text-lg font-bold text-slate-900">Acceso no habilitado</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Tu cuenta no tiene un perfil activo con un rol autorizado. Contacta al administrador de la institución.
+          </p>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="mt-5 rounded-xl bg-[#003B82] px-4 py-2.5 text-sm font-semibold text-white"
+          >
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const previewMode = !isSupabaseConfigured();
 
   return (
@@ -334,8 +375,16 @@ export default function App() {
           </div>
         ) : (
           <>
-            {currentView === 'dashboard' && (
+            {currentView === 'dashboard' && userRole === 'docente' ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                <h2 className="text-xl font-bold text-slate-900">Área docente</h2>
+                <p className="mt-2 text-sm text-slate-600">
+                  Los módulos académicos se habilitarán cuando termine su integración y verificación.
+                </p>
+              </div>
+            ) : currentView === 'dashboard' ? (
               <DashboardView
+                userRole={userRole ?? 'administrador'}
                 grades={grades}
                 students={students}
                 obligations={obligations}
@@ -345,7 +394,7 @@ export default function App() {
                 onLoadSampleData={handleLoadSampleData}
                 onClearSampleData={handleClearSampleData}
               />
-            )}
+            ) : null}
 
             {currentView === 'students' && (
               <StudentsView
@@ -376,6 +425,7 @@ export default function App() {
 
             {currentView === 'payments' && (
               <PaymentsQueryView
+                canManagePayments={userRole === 'administrador'}
                 grades={grades}
                 students={students}
                 payments={payments}

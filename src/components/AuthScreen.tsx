@@ -57,13 +57,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
             <p className="mt-1 text-xs font-semibold tracking-wide text-[#007A94]">
               Colegio Cristiano · Control de Pagos
             </p>
-            <p className="mt-2 text-sm text-slate-600">Acceso exclusivo de administrador</p>
+            <p className="mt-2 text-sm text-slate-600">Acceso para personal autorizado y familias</p>
           </div>
 
           <form onSubmit={handleLogin} className="mt-7 space-y-5">
             <div>
               <label htmlFor="admin-email" className="block text-sm font-semibold text-slate-800">
-                Correo electrónico del administrador
+                Correo electrónico
               </label>
               <div className="relative mt-2">
                 <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />

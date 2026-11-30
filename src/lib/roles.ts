@@ -8,18 +8,18 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 const ROLE_ALLOWED_VIEWS: Record<UserRole, AppView[]> = {
   administrador: ['dashboard', 'students', 'register-payment', 'payments', 'pending', 'reports'],
-  docente: ['dashboard', 'students', 'pending'],
+  docente: ['dashboard'],
   padre_de_familia: ['dashboard', 'payments'],
 };
 
-export function canAccessView(role: UserRole, view: AppView): boolean {
-  return ROLE_ALLOWED_VIEWS[role].includes(view);
+export function canAccessView(role: UserRole | null, view: AppView): boolean {
+  return role !== null && ROLE_ALLOWED_VIEWS[role].includes(view);
 }
 
 export function resolveUserRole(
   appMetadata?: Record<string, unknown> | null,
   userMetadata?: Record<string, unknown> | null
-): UserRole {
+): UserRole | null {
   const candidate =
     (typeof appMetadata?.role === 'string' ? appMetadata.role : null) ??
     (typeof userMetadata?.role === 'string' ? userMetadata.role : null);
@@ -28,5 +28,5 @@ export function resolveUserRole(
     return candidate;
   }
 
-  return 'administrador';
+  return null;
 }
