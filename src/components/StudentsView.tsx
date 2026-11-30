@@ -31,6 +31,7 @@ interface StudentsViewProps {
       parent_name?: string;
       parent_phone?: string;
       monthly_fee?: number;
+      active?: boolean;
     }
   ) => Promise<void>;
   onDeleteStudent: (id: string) => Promise<void>;
@@ -190,13 +191,28 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     try {
       await onDeleteStudent(id);
       setConfirmDeleteId(null);
-      if (editingId === id) {
-        resetForm();
-      }
+      setFeedback({ type: 'success', text: 'Alumno dado de baja. Su historial se conservó.' });
+      if (editingId === id) resetForm();
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'No se pudo eliminar al alumno.',
+        text: err instanceof Error ? err.message : 'No se pudo dar de baja al alumno.',
+      });
+    }
+  };
+
+  const handleReactivate = async (student: Student) => {
+    try {
+      await onUpdateStudent(student.id, {
+        full_name: student.full_name,
+        grade_id: student.grade_id,
+        active: true,
+      });
+      setFeedback({ type: 'success', text: 'Alumno reactivado correctamente.' });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo reactivar al alumno.',
       });
     }
   };
@@ -512,14 +528,21 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onGoToPayStudent(student)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#003B82] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#002D66] whitespace-nowrap min-h-[40px]"
-                        >
-                          <Wallet className="h-4 w-4" />
-                          <span>Registrar pago</span>
-                        </button>
+                        {student.active && (
+                          <button
+                            type="button"
+                            onClick={() => onGoToPayStudent(student)}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#003B82] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#002D66] whitespace-nowrap min-h-[40px]"
+                          >
+                            <Wallet className="h-4 w-4" />
+                            <span>Registrar pago</span>
+                          </button>
+                        )}
+                        {!student.active && (
+                          <span className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600">
+                            Inactivo
+                          </span>
+                        )}
 
                         <button
                           type="button"
@@ -531,33 +554,43 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           <Pencil className="h-4 w-4" />
                         </button>
 
-                        {!isConfirming ? (
+                        {student.active ? (
+                          !isConfirming ? (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(student.id)}
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                              aria-label={`Dar de baja a ${student.full_name}`}
+                              title="Dar de baja al alumno"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(student.id)}
+                                className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 min-h-[38px]"
+                              >
+                                Dar de baja
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 min-h-[38px]"
+                              >
+                                No
+                              </button>
+                            </div>
+                          )
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteId(student.id)}
-                            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-                            aria-label={`Eliminar ${student.full_name}`}
-                            title="Eliminar alumno"
+                            onClick={() => handleReactivate(student)}
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 min-h-[38px]"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            Reactivar
                           </button>
-                        ) : (
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(student.id)}
-                              className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 min-h-[38px]"
-                            >
-                              Confirmar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 min-h-[38px]"
-                            >
-                              No
-                            </button>
-                          </div>
                         )}
                       </div>
                     </div>

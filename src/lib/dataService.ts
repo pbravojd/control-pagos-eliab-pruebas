@@ -1329,19 +1329,21 @@ export async function updateStudent(
 export async function deleteStudent(id: string): Promise<void> {
   const supabase = getSupabaseClient();
   if (!isSupabaseConfigured() || !supabase) {
-    savePreviewStudents(getPreviewStudents().filter((s) => s.id !== id));
-    const remainingObligations = getPreviewObligations().filter((o) => o.student_id !== id);
-    const remainingIds = new Set(remainingObligations.map((o) => o.id));
-    savePreviewObligations(remainingObligations);
-    savePreviewPayments(
-      getPreviewPayments().filter((p) => remainingIds.has(p.obligation_id))
+    savePreviewStudents(
+      getPreviewStudents().map((student) =>
+        student.id === id ? { ...student, active: false } : student
+      )
     );
     return;
   }
 
-  const { error } = await supabase.from('students').delete().eq('id', id);
+  const { error } = await supabase
+    .from('students')
+    .update({ active: false })
+    .eq('id', id);
+
   if (error) {
-    throw new Error(`No se pudo eliminar al alumno: ${error.message}`);
+    throw new Error(`No se pudo dar de baja al alumno: ${error.message}`);
   }
 }
 

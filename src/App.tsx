@@ -219,6 +219,7 @@ export default function App() {
       parent_name?: string;
       parent_phone?: string;
       monthly_fee?: number;
+      active?: boolean;
     }
   ) => {
     const updated = await updateStudent(id, updates);
@@ -232,9 +233,11 @@ export default function App() {
 
   const handleDeleteStudent = async (id: string) => {
     await deleteStudent(id);
-    setStudents((prev) => prev.filter((s) => s.id !== id));
-    setObligations((prev) => prev.filter((o) => o.student_id !== id));
-    setPayments((prev) => prev.filter((p) => p.student_id !== id));
+    setStudents((prev) =>
+      prev.map((student) =>
+        student.id === id ? { ...student, active: false } : student
+      )
+    );
   };
 
   const handleCreatePayment = async (input: {
