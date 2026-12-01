@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { AuthScreen } from './components/AuthScreen';
+import { AuthScreen } from './components/AuthScreen';\nimport { AttendanceView } from './components/AttendanceView';
 import { DashboardView } from './components/DashboardView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PaymentsQueryView } from './components/PaymentsQueryView';
@@ -378,7 +378,7 @@ export default function App() {
           </div>
         ) : (
           <>
-            {currentView === 'dashboard' && userRole === 'docente' ? (
+            {currentView === 'attendance' && <AttendanceView />}\n\n            {currentView === 'dashboard' && userRole === 'docente' ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
                 <h2 className="text-xl font-bold text-slate-900">Área docente</h2>
                 <p className="mt-2 text-sm text-slate-600">
