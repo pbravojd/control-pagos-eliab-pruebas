@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import {
   fetchActiveSchoolYear,
   fetchAcademicBimesters,
@@ -140,6 +142,22 @@ export const AttendanceView: React.FC = () => {
     unmarked: visibleRoster.filter((item) => !statuses[item.enrollment_id]).length,
   }), [visibleRoster, statuses]);
 
+  function downloadDailyReport() {
+    if (!selectedBimester || !dateIsInBimester || visibleRoster.length === 0) return;
+    const doc = new jsPDF();
+    doc.setFontSize(15);
+    doc.text('I.E.P. ELIAB - REPORTE DE ASISTENCIA', 14, 16);
+    doc.setFontSize(10);
+    doc.text('Periodo: ' + selectedBimester.name + ' · Fecha: ' + attendanceDate, 14, 23);
+    doc.text('Presentes: ' + counts.present + ' · Tardanzas: ' + counts.late + ' · Faltas: ' + counts.absent + ' · Justificadas: ' + counts.justified + ' · Sin registrar: ' + counts.unmarked, 14, 30);
+    const rows = visibleRoster.map((student, index) => [
+      String(index + 1), student.student_name, student.grade_name, student.section_name,
+      STATUS_OPTIONS.find((option) => option.value === statuses[student.enrollment_id])?.label ?? 'Sin registrar',
+      notes[student.enrollment_id] ?? '',
+    ]);
+    autoTable(doc, { startY: 36, head: [['N°', 'Alumno', 'Grado', 'Sección', 'Estado', 'Observación']], body: rows, styles: { fontSize: 8, cellPadding: 2 }, headStyles: { fillColor: [0, 59, 130] } });
+    doc.save('Asistencia_' + attendanceDate + '.pdf');
+  }
   async function handleSave() {
     if (!selectedBimester || !dateIsInBimester || selectedBimester.is_closed) return;
     const selected = visibleRoster.filter((item) => statuses[item.enrollment_id]);
@@ -254,11 +272,18 @@ export const AttendanceView: React.FC = () => {
             <h2 className="font-bold text-slate-900">Lista de alumnos</h2>
             <p className="text-xs text-slate-500">{visibleRoster.length} alumno(s) en la selección</p>
           </div>
-          <button type="button" onClick={handleSave}
-            disabled={saving || !dateIsInBimester || !!selectedBimester?.is_closed || counts.unmarked === visibleRoster.length}
-            className="min-h-11 rounded-xl bg-[#003B82] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#002D66] disabled:cursor-not-allowed disabled:opacity-50">
-            {saving ? 'Guardando...' : 'Guardar asistencia'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={downloadDailyReport}
+              disabled={!dateIsInBimester || visibleRoster.length === 0}
+              className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+              Descargar PDF
+            </button>
+            <button type="button" onClick={handleSave}
+              disabled={saving || !dateIsInBimester || !!selectedBimester?.is_closed || counts.unmarked === visibleRoster.length}
+              className="min-h-11 rounded-xl bg-[#003B82] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#002D66] disabled:cursor-not-allowed disabled:opacity-50">
+              {saving ? 'Guardando...' : 'Guardar asistencia'}
+            </button>
+          </div>
         </div>
 
         {visibleRoster.length === 0 ? (
