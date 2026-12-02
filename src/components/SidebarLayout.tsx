@@ -4,6 +4,7 @@ import {
   BarChart3,
   BookOpen,
   CreditCard,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   PlusCircle,
@@ -37,7 +38,10 @@ const NAV_ITEMS: {
   { id: 'students', label: 'Registro de alumnos', mobileLabel: 'Alumnos', icon: Users },
   { id: 'payments', label: 'Consulta de pagos', mobileLabel: 'Pagos', icon: CreditCard },
   { id: 'pending', label: 'Alumnos pendientes', mobileLabel: 'Faltan', icon: AlertCircle },
-  { id: 'reports', label: 'Reportes', mobileLabel: 'Reportes', icon: BarChart3 },\n  { id: 'attendance', label: 'Asistencias', mobileLabel: 'Asist.', icon: ClipboardCheck },\n  { id: 'conduct', label: 'Conducta', mobileLabel: 'Conducta', icon: ShieldCheck },
+  { id: 'reports', label: 'Reportes', mobileLabel: 'Reportes', icon: BarChart3 },
+  { id: 'attendance', label: 'Asistencias', mobileLabel: 'Asist.', icon: ClipboardCheck },
+  { id: 'conduct', label: 'Conducta', mobileLabel: 'Conducta', icon: ShieldCheck },
+  { id: 'grades', label: 'Calificaciones', mobileLabel: 'Notas', icon: GraduationCap },
 ];
 
 export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
