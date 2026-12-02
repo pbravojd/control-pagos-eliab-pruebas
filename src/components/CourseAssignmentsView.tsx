@@ -63,7 +63,7 @@ export const CourseAssignmentsView: React.FC = () => {
     setTeachers((teacherRes.data||[]) as Teacher[]);
     setProfiles((profileRes.data||[]) as Profile[]);
     const {data:assigned,error:assignmentError} = await db.from('teacher_assignments')
-      .select('id,teacher_id,school_year_id,grade_id,section_id,course_id,active,teachers(full_name),grades(name),sections(name),courses(name)')
+      .select('id,teacher_id,school_year_id,grade_id,section_id,course_id,active,teachers(full_name),sections(name),courses(name)')
       .eq('school_year_id',yearRes.data.id).eq('active',true);
     if (assignmentError) throw assignmentError;
     setAssignments((assigned||[]).map((a:any)=>({
