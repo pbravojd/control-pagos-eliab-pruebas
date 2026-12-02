@@ -150,6 +150,10 @@ export const GradesView: React.FC<Props> = ({ role }) => {
 
   async function changeBimesterStatus(action: 'close' | 'reopen') {
     if (!db || !bimester || !isAdmin) return;
+    if (action === 'close' && assignments.length === 0) {
+      setError('Primero registra los cursos, docentes y asignaciones del año escolar.');
+      return;
+    }
     const verb = action === 'close' ? 'cerrar' : 'reabrir';
     const reason = window.prompt('Indica el motivo para ' + verb + ' el bimestre ' + bimester.name + ':');
     if (!reason?.trim()) return;
@@ -226,7 +230,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       <div><h2 className="text-sm font-bold text-slate-900">Administración del bimestre</h2><p className="mt-1 text-xs text-slate-500">El cierre verifica que los cursos y alumnos tengan sus calificaciones registradas.</p></div>
       {bimester.is_closed
         ? <button type="button" disabled={saving} onClick={()=>void changeBimesterStatus('reopen')} className="min-h-10 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 disabled:opacity-50">Reabrir bimestre</button>
-        : <button type="button" disabled={saving} onClick={()=>void changeBimesterStatus('close')} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Cerrar bimestre</button>}
+        : <button type="button" disabled={saving || assignments.length === 0} onClick={()=>void changeBimesterStatus('close')} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Cerrar bimestre</button>}
     </section>}
     {!isParent && assignment && !bimester?.is_closed && <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
       <label className="text-sm font-medium text-slate-700">Categoría<select value={category} onChange={(e)=>setCategory(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3">{CATEGORIES.map((c)=><option key={c}>{c}</option>)}</select></label>
