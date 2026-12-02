@@ -181,7 +181,7 @@ export const CourseAssignmentsView: React.FC = () => {
 
     <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
       <div><h2 className="font-bold text-slate-900">3. Asignar cursos a docentes</h2><p className="text-sm text-slate-500">Una asignación por curso, sección y año escolar.</p></div>
-      {teachers.filter(t=>t.active).length===0?<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Primero vincula al menos una cuenta docente.</p>:<>
+      {teachers.filter(t=>t.active).length===0?<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Primero registra al menos un docente.</p>:<>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-medium text-slate-700">Docente<select value={teacherId} onChange={e=>setTeacherId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{teachers.filter(t=>t.active).map(t=><option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
           <label className="text-sm font-medium text-slate-700">Grado<select value={assignmentGrade} onChange={e=>{setAssignmentGrade(e.target.value);setSectionId('');setCourseId('');}} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{grades.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
