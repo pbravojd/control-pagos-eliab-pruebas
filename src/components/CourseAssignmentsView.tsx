@@ -89,13 +89,13 @@ export const CourseAssignmentsView: React.FC = () => {
     if(codeError) throw codeError;
     setTeacherCodes(Object.fromEntries((codeRows||[]).map((row:any)=>[row.entity_id,{suffix:row.code_suffix||'••',full:'',loading:false}])));
     const {data:assigned,error:assignmentError} = await db.from('teacher_assignments')
-      .select('id,teacher_id,school_year_id,grade_id,section_id,course_id,active,teachers(full_name),grades(name),sections(name),courses(name)')
+      .select('id,teacher_id,school_year_id,grade_id,section_id,course_id,active,teachers(full_name),sections(name),courses(name)')
       .eq('school_year_id',yearRes.data.id).eq('active',true);
     if (assignmentError) throw assignmentError;
     setAssignments((assigned||[]).map((a:any)=>({
       id:a.id,teacher_id:a.teacher_id,school_year_id:a.school_year_id,grade_id:a.grade_id,
       section_id:a.section_id,course_id:a.course_id,active:a.active,
-      teacher_name:a.teachers?.full_name||'Docente',grade_name:a.grades?.name||'',
+      teacher_name:a.teachers?.full_name||'Docente',grade_name:orderedGrades.find((g:any)=>g.id===a.grade_id)?.name||'',
       section_name:a.sections?.name||'',course_name:a.courses?.name||''
     })));
   }
