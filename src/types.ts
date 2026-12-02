@@ -27,7 +27,8 @@ export type AppView =
   | 'attendance'
   | 'conduct'
   | 'grades'
-  | 'course-assignments';
+  | 'course-assignments'
+  | 'parent-access';
 
 export interface Level {
   id: string;
