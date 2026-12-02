@@ -1,0 +1,189 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { getSupabaseClient } from '../lib/supabase';
+
+const CATEGORIES = ['Prácticas', 'Tareas', 'Participación', 'Exámenes', 'Exposiciones'];
+type Props = { role: 'administrador' | 'docente' | 'padre_de_familia' };
+type Assignment = { id: string; school_year_id: string; grade_id: string; section_id: string; course_id: string; grade_name: string; section_name: string; course_name: string };
+type StudentRow = { enrollment_id: string; student_id: string; grade_id: string; section_id: string; student_name: string; grade_name: string; section_name: string };
+type Evaluation = { id: string; title: string; category: string; evaluation_date: string; course_id: string; grade_id: string; section_id: string; teacher_assignment_id: string };
+type Bimester = { id: string; name: string; start_date: string; end_date: string; is_closed: boolean };
+
+export const GradesView: React.FC<Props> = ({ role }) => {
+  const db = getSupabaseClient();
+  const isAdmin = role === 'administrador';
+  const isParent = role === 'padre_de_familia';
+  const [yearId, setYearId] = useState('');
+  const [year, setYear] = useState('');
+  const [bimesters, setBimesters] = useState<Bimester[]>([]);
+  const [bimesterId, setBimesterId] = useState('');
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [assignmentId, setAssignmentId] = useState('');
+  const [students, setStudents] = useState<StudentRow[]>([]);
+  const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
+  const [evaluationId, setEvaluationId] = useState('');
+  const [scores, setScores] = useState<Record<string,string>>({});
+  const [category, setCategory] = useState('Prácticas');
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().slice(0,10));
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const bimester = bimesters.find((b) => b.id === bimesterId) || null;
+  const assignment = assignments.find((a) => a.id === assignmentId) || null;
+  const evaluation = evaluations.find((e) => e.id === evaluationId) || null;
+
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      if (!db) { setError('No hay conexión con Supabase.'); setLoading(false); return; }
+      try {
+        const { data: schoolYear, error: yErr } = await db.from('school_years').select('id,year').eq('active',true).eq('is_current',true).maybeSingle();
+        if (yErr) throw yErr;
+        if (!schoolYear) throw new Error('No hay un año escolar activo configurado.');
+        const { data: periods, error: bErr } = await db.from('bimesters').select('id,name,start_date,end_date,is_closed').eq('school_year_id',schoolYear.id).order('bimester_number');
+        if (bErr) throw bErr;
+        const { data: enrollments, error: eErr } = await db.from('enrollments').select('id,student_id,grade_id,section_id,students!inner(full_name,first_names,last_names),grades(name),sections(name)').eq('school_year_id',schoolYear.id).eq('status','activo');
+        if (eErr) throw eErr;
+        const roster = (enrollments || []).map((r:any) => ({ enrollment_id:r.id, student_id:r.student_id, grade_id:r.grade_id, section_id:r.section_id, student_name:r.students?.full_name || [r.students?.first_names,r.students?.last_names].filter(Boolean).join(' '), grade_name:r.grades?.name || '', section_name:r.sections?.name || '' }));
+        let mapped: Assignment[] = [];
+        if (!isParent) {
+          const { data: assigned, error: aErr } = await db.from('teacher_assignments').select('id,school_year_id,grade_id,section_id,course_id,grades(name),sections(name),courses(name)').eq('school_year_id',schoolYear.id).eq('active',true);
+          if (aErr) throw aErr;
+          mapped = (assigned || []).map((a:any) => ({ id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:a.grades?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }));
+        }
+        if (!alive) return;
+        setYearId(schoolYear.id); setYear(String(schoolYear.year)); setBimesters(periods || []); setStudents(roster);
+        setAssignments(mapped); if (mapped[0]) setAssignmentId(mapped[0].id);
+        if (periods?.[0]) setBimesterId(periods[0].id);
+      } catch (e) { if (alive) setError(e instanceof Error ? e.message : 'No se pudo cargar Calificaciones.'); }
+      finally { if (alive) setLoading(false); }
+    }
+    void load();
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!db || !yearId || !bimesterId) return;
+    db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id')
+      .eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date')
+      .then(({data,error:err}) => {
+        if (err) setError(err.message);
+        else { setEvaluations((data || []) as Evaluation[]); setEvaluationId(''); }
+      });
+  }, [yearId,bimesterId]);
+
+  const activeEvaluations = useMemo(() => evaluations.filter((e) => isParent
+    ? students.some((s) => s.grade_id === e.grade_id && s.section_id === e.section_id)
+    : !!assignment && e.teacher_assignment_id === assignment.id), [evaluations,assignment,isParent,students]);
+
+  const roster = useMemo(() => isParent ? students : students.filter((s) => assignment && s.grade_id === assignment.grade_id && s.section_id === assignment.section_id), [students,assignment,isParent]);
+
+  useEffect(() => {
+    if (!db || !evaluationId) { setScores({}); return; }
+    db.from('student_grades').select('enrollment_id,score').eq('evaluation_id',evaluationId)
+      .then(({data,error:err}) => {
+        if (err) setError(err.message);
+        else { const next:Record<string,string> = {}; (data || []).forEach((r:any) => { next[r.enrollment_id] = String(r.score); }); setScores(next); }
+      });
+  }, [evaluationId]);
+
+  async function addEvaluation() {
+    if (!db || !assignment || !bimester || bimester.is_closed || !title.trim()) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const { data: auth } = await db.auth.getUser();
+      if (!auth.user) throw new Error('La sesión ha vencido.');
+      const { data, error:err } = await db.from('evaluations').insert({
+        teacher_assignment_id:assignment.id, school_year_id:yearId, grade_id:assignment.grade_id,
+        section_id:assignment.section_id, course_id:assignment.course_id, bimester_id:bimesterId,
+        title:title.trim(), category, weight:1, evaluation_date:date, active:true, created_by:auth.user.id
+      }).select('id').single();
+      if (err) throw err;
+      setTitle(''); setEvaluationId(data.id); setNotice('Evaluación agregada.');
+      const { data: fresh } = await db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id').eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date');
+      setEvaluations((fresh || []) as Evaluation[]);
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo agregar la evaluación.'); }
+    finally { setSaving(false); }
+  }
+
+  async function saveScores() {
+    if (!db || !evaluation || !bimester || bimester.is_closed || isParent) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const { data: auth } = await db.auth.getUser();
+      if (!auth.user) throw new Error('La sesión ha vencido.');
+      for (const student of roster) {
+        const raw = scores[student.enrollment_id];
+        if (raw === undefined || raw.trim() === '') continue;
+        const score = Number(raw);
+        if (!Number.isFinite(score) || score < 0 || score > 20) throw new Error('Todas las notas deben estar entre 0 y 20.');
+        const { error:err } = await db.from('student_grades').upsert({
+          evaluation_id:evaluation.id, enrollment_id:student.enrollment_id, school_year_id:yearId,
+          grade_id:student.grade_id, section_id:student.section_id, course_id:evaluation.course_id,
+          score, recorded_by:auth.user.id
+        }, { onConflict:'evaluation_id,enrollment_id' });
+        if (err) throw err;
+      }
+      setNotice('Notas guardadas correctamente.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudieron guardar las notas.'); }
+    finally { setSaving(false); }
+  }
+
+  async function downloadPdf() {
+    if (!db || !bimester || activeEvaluations.length === 0) return;
+    try {
+      const ids = activeEvaluations.map((e) => e.id);
+      const { data, error:err } = await db.from('student_grades').select('enrollment_id,evaluation_id,score').in('evaluation_id',ids);
+      if (err) throw err;
+      const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
+      doc.setFontSize(15); doc.text('I.E.P. ELIAB - REPORTE GENERAL DE CALIFICACIONES',14,14);
+      doc.setFontSize(10); doc.text('Año escolar ' + year + ' · ' + bimester.name,14,21);
+      const rows:any[] = [];
+      for (const student of roster) {
+        const studentGrades = (data || []).filter((r:any) => r.enrollment_id === student.enrollment_id);
+        const courseIds = Array.from(new Set(activeEvaluations.filter((ev) => student.grade_id === ev.grade_id && student.section_id === ev.section_id).map((ev) => ev.course_id)));
+        for (const courseId of courseIds) {
+          const courseEvals = activeEvaluations.filter((ev) => ev.course_id === courseId && ev.grade_id === student.grade_id && ev.section_id === student.section_id);
+          const details = courseEvals.map((ev) => {
+            const grade = studentGrades.find((g:any) => g.evaluation_id === ev.id);
+            return ev.category + ' - ' + ev.title + ': ' + (grade ? Number(grade.score).toFixed(2) : '—');
+          });
+          const numeric = courseEvals.map((ev) => studentGrades.find((g:any) => g.evaluation_id === ev.id)).filter(Boolean).map((g:any) => Number(g.score));
+          const average = numeric.length === courseEvals.length && numeric.length ? (numeric.reduce((a,b) => a+b,0)/numeric.length).toFixed(2) : 'Pendiente';
+          const courseName = assignments.find((a) => a.course_id === courseId)?.course_name || courseEvals[0]?.title || 'Curso';
+          rows.push([student.grade_name,student.section_name,student.student_name,courseName,details.join('\n'),average]);
+        }
+      }
+      autoTable(doc,{startY:27,head:[['Grado','Sección','Alumno','Curso','Calificaciones','Promedio']],body:rows,styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[0,59,130]},columnStyles:{4:{cellWidth:105}}});
+      doc.save('Notas_' + year + '_' + bimester.name.replace(/\s+/g,'_') + '.pdf');
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo generar el PDF.'); }
+  }
+
+  if (loading) return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-600">Cargando calificaciones...</div>;
+  return <div className="space-y-6">
+    <header><h1 className="text-2xl font-bold text-slate-900">Calificaciones</h1><p className="mt-1 text-sm text-slate-600">Registro por curso y bimestre · Escala de 0 a 20 · Promedio simple.</p></header>
+    {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
+    {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
+    <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+      <label className="text-sm font-medium text-slate-700">Bimestre<select value={bimesterId} onChange={(e)=>setBimesterId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">{bimesters.map((b)=><option key={b.id} value={b.id}>{b.name}{b.is_closed?' · Cerrado':''}</option>)}</select></label>
+      {!isParent && <label className="text-sm font-medium text-slate-700">Curso y sección<select value={assignmentId} onChange={(e)=>setAssignmentId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">{assignments.map((a)=><option key={a.id} value={a.id}>{a.grade_name+' · '+a.section_name+' · '+a.course_name}</option>)}</select></label>}
+      <label className="text-sm font-medium text-slate-700">Evaluación<select value={evaluationId} onChange={(e)=>setEvaluationId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">Seleccionar</option>{activeEvaluations.map((e)=><option key={e.id} value={e.id}>{e.category+' · '+e.title}</option>)}</select></label>
+    </section>
+    {bimester?.is_closed && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Bimestre cerrado. Para corregir notas, el administrador debe reabrirlo.</div>}
+    {!isParent && assignment && !bimester?.is_closed && <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
+      <label className="text-sm font-medium text-slate-700">Categoría<select value={category} onChange={(e)=>setCategory(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3">{CATEGORIES.map((c)=><option key={c}>{c}</option>)}</select></label>
+      <label className="text-sm font-medium text-slate-700 sm:col-span-2">Nombre<input value={title} onChange={(e)=>setTitle(e.target.value)} placeholder="Ej. Práctica 1" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
+      <label className="text-sm font-medium text-slate-700">Fecha<input type="date" min={bimester?.start_date} max={bimester?.end_date} value={date} onChange={(e)=>setDate(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
+      <div className="sm:col-span-4"><button type="button" disabled={saving || !title.trim()} onClick={()=>void addEvaluation()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Agregar evaluación</button></div>
+    </section>}
+    {evaluation && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h2 className="font-bold text-slate-900">{evaluation.category+' · '+evaluation.title}</h2><p className="text-xs text-slate-500">{roster.length} alumno(s)</p></div>{!isParent && !bimester?.is_closed && <button type="button" disabled={saving} onClick={()=>void saveScores()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">{saving?'Guardando...':'Guardar notas'}</button>}</div>
+      <div className="divide-y divide-slate-100">{roster.map((s,i)=><div key={s.enrollment_id} className="grid grid-cols-[32px_minmax(0,1fr)_100px] items-center gap-3 px-4 py-3"><span className="text-xs text-slate-400">{i+1}</span><div><p className="text-sm font-semibold text-slate-900">{s.student_name}</p><p className="text-xs text-slate-500">{s.grade_name+' · '+s.section_name}</p></div><input aria-label={'Nota de '+s.student_name} type="number" min="0" max="20" step="0.01" value={scores[s.enrollment_id]||''} disabled={isParent||!!bimester?.is_closed} onChange={(e)=>setScores((old)=>({...old,[s.enrollment_id]:e.target.value}))} className="min-h-10 w-full rounded-lg border border-slate-300 px-2 text-center text-sm disabled:bg-slate-100"/></div>)}</div>
+    </section>}
+    {!isParent && assignments.length===0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Aún no hay cursos ni asignaciones docentes. El administrador debe configurarlos antes de registrar notas.</div>}
+    <div className="flex justify-end"><button type="button" disabled={!activeEvaluations.length} onClick={()=>void downloadPdf()} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">Descargar reporte general PDF</button></div>
+  </div>;
+};
