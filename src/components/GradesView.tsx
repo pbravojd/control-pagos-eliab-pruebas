@@ -136,13 +136,18 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         }, { onConflict:'evaluation_id,enrollment_id' });
         if (err) throw err;
       }
+      const { data: avgRows, error: avgError } = await db.from('bimester_averages').select('enrollment_id,average,status').eq('bimester_id',bimesterId).eq('course_id',evaluation.course_id);
+      if (avgError) throw avgError;
+      const nextAverages:Record<string,{average:number|null;status:string}> = {};
+      (avgRows || []).forEach((r:any) => { nextAverages[r.enrollment_id] = {average:r.average,status:r.status}; });
+      setAverages(nextAverages);
       setNotice('Notas guardadas correctamente.');
     } catch (e) { setError(e instanceof Error ? e.message : 'No se pudieron guardar las notas.'); }
     finally { setSaving(false); }
   }
 
   async function downloadPdf() {
-    if (!db || !bimester || activeEvaluations.length === 0) return;
+    if (!db || !bimester || reportEvaluations.length === 0) return;
     try {
       const ids = reportEvaluations.map((e) => e.id);
       const { data, error:err } = await db.from('student_grades').select('enrollment_id,evaluation_id,score').in('evaluation_id',ids);
@@ -151,8 +156,10 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
       doc.setFontSize(15); doc.text('I.E.P. ELIAB - REPORTE GENERAL DE CALIFICACIONES',14,14);
       doc.setFontSize(10); doc.text('Año escolar ' + year + ' · ' + bimester.name,14,21);
+      const { data: courseRows } = await db.from('courses').select('id,name');
+      const courseNames = new Map((courseRows || []).map((course:any) => [course.id, course.name]));
       const rows:any[] = [];
-      for (const student of roster) {
+      for (const student of reportRoster) {
         const studentGrades = (data || []).filter((r:any) => r.enrollment_id === student.enrollment_id);
         const courseIds = Array.from(new Set(reportEvaluations.filter((ev) => student.grade_id === ev.grade_id && student.section_id === ev.section_id).map((ev) => ev.course_id)));
         for (const courseId of courseIds) {
@@ -163,7 +170,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
           });
           const numeric = courseEvals.map((ev) => studentGrades.find((g:any) => g.evaluation_id === ev.id)).filter(Boolean).map((g:any) => Number(g.score));
           const average = numeric.length === courseEvals.length && numeric.length ? (numeric.reduce((a,b) => a+b,0)/numeric.length).toFixed(2) : 'Pendiente';
-          const courseName = assignments.find((a) => a.course_id === courseId)?.course_name || courseEvals[0]?.title || 'Curso';
+          const courseName = courseNames.get(courseId) || assignments.find((a) => a.course_id === courseId)?.course_name || 'Curso';
           rows.push([student.grade_name,student.section_name,student.student_name,courseName,details.join('\n'),average]);
         }
       }
