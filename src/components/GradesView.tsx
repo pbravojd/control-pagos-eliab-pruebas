@@ -9,6 +9,7 @@ type Assignment = { id: string; school_year_id: string; grade_id: string; sectio
 type StudentRow = { enrollment_id: string; student_id: string; grade_id: string; section_id: string; student_name: string; grade_name: string; section_name: string };
 type Evaluation = { id: string; title: string; category: string; evaluation_date: string; course_id: string; grade_id: string; section_id: string; teacher_assignment_id: string };
 type Bimester = { id: string; name: string; start_date: string; end_date: string; is_closed: boolean };
+type AnnualAverageRow = { enrollment_id: string; student_id: string; school_year_id: string; grade_id: string; section_id: string; course_id: string; annual_average: number | null; status: 'pendiente' | 'calculado'; result: 'pendiente' | 'aprobado' | 'desaprobado' };
 
 export const GradesView: React.FC<Props> = ({ role }) => {
   const db = getSupabaseClient();
@@ -25,6 +26,8 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const [evaluationId, setEvaluationId] = useState('');
   const [scores, setScores] = useState<Record<string,string>>({});
   const [averages, setAverages] = useState<Record<string,{average:number|null;status:string}>>({});
+  const [annualRows, setAnnualRows] = useState<AnnualAverageRow[]>([]);
+  const [courseNames, setCourseNames] = useState<Record<string,string>>({});
   const [category, setCategory] = useState('Prácticas');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0,10));
@@ -87,6 +90,56 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     [evaluations,students,isAdmin,isParent,assignments]);
 
   const roster = useMemo(() => isParent ? students : students.filter((s) => assignment && s.grade_id === assignment.grade_id && s.section_id === assignment.section_id), [students,assignment,isParent]);
+
+  async function refreshAnnualAverages() {
+    if (!db || !yearId) return;
+    const { data, error: annualError } = await db
+      .from('annual_averages')
+      .select('enrollment_id,student_id,school_year_id,grade_id,section_id,course_id,annual_average,status,result')
+      .eq('school_year_id', yearId);
+    if (annualError) throw annualError;
+    setAnnualRows((data || []) as AnnualAverageRow[]);
+    if (!isParent) {
+      const { data: courses } = await db.from('courses').select('id,name');
+      if (courses) setCourseNames(Object.fromEntries(courses.map((course:any) => [course.id, course.name])));
+    }
+  }
+
+  useEffect(() => {
+    if (!yearId) return;
+    void refreshAnnualAverages().catch((e) => setError(e instanceof Error ? e.message : 'No se pudieron cargar los promedios anuales.'));
+  }, [yearId]);
+
+  const visibleAnnualRows = useMemo(() => annualRows.filter((row) => {
+    if (!students.some((student) => student.enrollment_id === row.enrollment_id)) return false;
+    if (isParent || isAdmin) return true;
+    return assignments.some((a) => a.course_id === row.course_id && a.grade_id === row.grade_id && a.section_id === row.section_id);
+  }).sort((a,b) => {
+    const aStudent = students.find((s) => s.enrollment_id === a.enrollment_id)?.student_name || '';
+    const bStudent = students.find((s) => s.enrollment_id === b.enrollment_id)?.student_name || '';
+    return aStudent.localeCompare(bStudent,'es') || (courseNames[a.course_id] || '').localeCompare(courseNames[b.course_id] || '', 'es');
+  }), [annualRows,students,isParent,isAdmin,assignments,courseNames]);
+
+  const meritRows = useMemo(() => {
+    if (!isAdmin) return [];
+    const candidates = students.map((student) => {
+      const courseIds = Array.from(new Set(assignments.filter((a) => a.grade_id === student.grade_id && a.section_id === student.section_id).map((a) => a.course_id)));
+      const rows = courseIds.map((courseId) => annualRows.find((row) => row.enrollment_id === student.enrollment_id && row.course_id === courseId));
+      const complete = courseIds.length > 0 && rows.every((row) => !!row && row.status === 'calculado' && row.annual_average !== null);
+      const average = complete ? rows.reduce((sum, row) => sum + Number(row!.annual_average), 0) / rows.length : null;
+      return { ...student, average: average === null ? null : Number(average.toFixed(2)) };
+    }).filter((student) => student.average !== null) as Array<StudentRow & {average:number}>;
+    candidates.sort((a,b) => a.grade_name.localeCompare(b.grade_name,'es') || a.section_name.localeCompare(b.section_name,'es') || b.average-a.average || a.student_name.localeCompare(b.student_name,'es'));
+    let group = '';
+    let previousAverage: number | null = null;
+    let rank = 0;
+    return candidates.map((student) => {
+      const nextGroup = student.grade_id + ':' + student.section_id;
+      if (nextGroup !== group) { group = nextGroup; rank = 1; previousAverage = student.average; }
+      else if (student.average !== previousAverage) { rank += 1; previousAverage = student.average; }
+      return { ...student, rank };
+    });
+  }, [isAdmin,students,assignments,annualRows]);
 
   useEffect(() => {
     if (!db || !evaluationId) { setScores({}); return; }
@@ -175,6 +228,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         .order('bimester_number');
       if (loadError) throw loadError;
       setBimesters((data || []) as Bimester[]);
+      await refreshAnnualAverages();
       setNotice(action === 'close' ? 'Bimestre cerrado correctamente.' : 'Bimestre reabierto correctamente.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo ' + verb + ' el bimestre.');
@@ -243,6 +297,45 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       <div className="divide-y divide-slate-100">{roster.map((s,i)=><div key={s.enrollment_id} className="grid grid-cols-[32px_minmax(0,1fr)_100px] items-center gap-3 px-4 py-3"><span className="text-xs text-slate-400">{i+1}</span><div><p className="text-sm font-semibold text-slate-900">{s.student_name}</p><p className="text-xs text-slate-500">{s.grade_name+' · '+s.section_name} · Promedio: {averages[s.enrollment_id]?.status === 'calculado' ? Number(averages[s.enrollment_id].average).toFixed(2) : 'Pendiente'}</p></div><input aria-label={'Nota de '+s.student_name} type="number" min="0" max="20" step="0.01" value={scores[s.enrollment_id]||''} disabled={isParent||!!bimester?.is_closed} onChange={(e)=>setScores((old)=>({...old,[s.enrollment_id]:e.target.value}))} className="min-h-10 w-full rounded-lg border border-slate-300 px-2 text-center text-sm disabled:bg-slate-100"/></div>)}</div>
     </section>}
     {!isParent && assignments.length===0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Aún no hay cursos ni asignaciones docentes. El administrador debe configurarlos antes de registrar notas.</div>}
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="border-b border-slate-200 p-4">
+        <h2 className="font-bold text-slate-900">Promedios anuales</h2>
+        <p className="mt-1 text-xs text-slate-500">Se calculan automáticamente cuando los cuatro bimestres están cerrados y las notas de cada curso están completas. Aprobación desde 13.5.</p>
+      </div>
+      {visibleAnnualRows.length === 0
+        ? <p className="p-4 text-sm text-slate-500">Todavía no hay promedios anuales disponibles. Se mostrarán conforme se cierren los cuatro bimestres.</p>
+        : <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Alumno</th><th className="px-4 py-3">Grado / sección</th><th className="px-4 py-3">Curso</th><th className="px-4 py-3">Promedio anual</th><th className="px-4 py-3">Resultado</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">{visibleAnnualRows.map((row) => {
+            const student = students.find((s) => s.enrollment_id === row.enrollment_id);
+            const courseName = courseNames[row.course_id] || assignments.find((a) => a.course_id === row.course_id)?.course_name || 'Curso';
+            return <tr key={row.enrollment_id + ':' + row.course_id}>
+              <td className="px-4 py-3 font-medium text-slate-900">{student?.student_name || 'Alumno'}</td>
+              <td className="px-4 py-3 text-slate-600">{student?.grade_name} · {student?.section_name}</td>
+              <td className="px-4 py-3 text-slate-600">{courseName}</td>
+              <td className="px-4 py-3 font-semibold tabular-nums">{row.status === 'calculado' && row.annual_average !== null ? Number(row.annual_average).toFixed(2) : 'Pendiente'}</td>
+              <td className="px-4 py-3">{row.result === 'aprobado' ? <span className="font-semibold text-emerald-700">Aprobado</span> : row.result === 'desaprobado' ? <span className="font-semibold text-red-700">Desaprobado</span> : <span className="text-slate-500">Pendiente</span>}</td>
+            </tr>;
+          })}</tbody>
+        </table></div>}
+    </section>
+    {isAdmin && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="border-b border-slate-200 p-4">
+        <h2 className="font-bold text-slate-900">Cuadro de mérito preliminar</h2>
+        <p className="mt-1 text-xs text-slate-500">Ordenado por promedio simple de los promedios anuales de todos los cursos asignados, dentro de cada grado y sección. Solo aparecen alumnos con todos sus cursos calculados.</p>
+      </div>
+      {meritRows.length === 0
+        ? <p className="p-4 text-sm text-slate-500">El cuadro se habilitará cuando estén calculados los promedios anuales de todos los cursos de cada alumno.</p>
+        : <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Puesto</th><th className="px-4 py-3">Alumno</th><th className="px-4 py-3">Grado / sección</th><th className="px-4 py-3">Promedio general</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">{meritRows.map((student) => <tr key={student.enrollment_id}>
+            <td className="px-4 py-3 font-bold tabular-nums">{student.rank}</td>
+            <td className="px-4 py-3 font-medium text-slate-900">{student.student_name}</td>
+            <td className="px-4 py-3 text-slate-600">{student.grade_name} · {student.section_name}</td>
+            <td className="px-4 py-3 font-semibold tabular-nums">{student.average.toFixed(2)}</td>
+          </tr>)}</tbody>
+        </table></div>}
+    </section>}
     <div className="flex justify-end"><button type="button" disabled={!reportEvaluations.length} onClick={()=>void downloadPdf()} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">Descargar reporte general PDF</button></div>
   </div>;
 };
