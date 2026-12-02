@@ -4,6 +4,8 @@ import {
   BarChart3,
   BookOpen,
   CreditCard,
+  ClipboardCheck,
+  ShieldCheck,
   GraduationCap,
   LayoutDashboard,
   LogOut,
