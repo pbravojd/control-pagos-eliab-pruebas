@@ -14,6 +14,10 @@ function generateAccessCode(): string {
   return String(10_000_000 + (values[0] % 90_000_000));
 }
 
+function displayGradeName(name: string, levelOrder?: number): string {
+  return levelOrder === 3 ? name.replace(/\\bgrado\\b/gi, 'año') : name;
+}
+
 function getLoadErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message) return error.message;
   if (error && typeof error === 'object') {
@@ -85,7 +89,7 @@ export const CourseAssignmentsView: React.FC = () => {
     if(codeError) throw codeError;
     setTeacherCodes(Object.fromEntries((codeRows||[]).map((row:any)=>[row.entity_id,{suffix:row.code_suffix||'••',full:'',loading:false}])));
     const {data:assigned,error:assignmentError} = await db.from('teacher_assignments')
-      .select('id,teacher_id,school_year_id,grade_id,section_id,course_id,active,teachers(full_name),sections(name),courses(name)')
+      .select('id,teacher_id,school_year_id,grade_id,section_id,course_id,active,teachers(full_name),grades(name),sections(name),courses(name)')
       .eq('school_year_id',yearRes.data.id).eq('active',true);
     if (assignmentError) throw assignmentError;
     setAssignments((assigned||[]).map((a:any)=>({
@@ -181,11 +185,11 @@ export const CourseAssignmentsView: React.FC = () => {
     <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
       <div><h2 className="font-bold text-slate-900">1. Registrar cursos</h2><p className="text-sm text-slate-500">Cada curso pertenece a un grado.</p></div>
       <div className="grid gap-3 sm:grid-cols-[1fr_1.5fr_auto]">
-        <label className="text-sm font-medium text-slate-700">Grado<select value={courseGrade} onChange={e=>setCourseGrade(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{grades.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+        <label className="text-sm font-medium text-slate-700">Grado / año<select value={courseGrade} onChange={e=>setCourseGrade(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{grades.map(g=><option key={g.id} value={g.id}>{displayGradeName(g.name,g.level_order)}</option>)}</select></label>
         <label className="text-sm font-medium text-slate-700">Nombre del curso<input value={courseName} onChange={e=>setCourseName(e.target.value)} placeholder="Ej. Matemática" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
         <div className="flex items-end"><button type="button" disabled={saving||!courseGrade||!courseName.trim()} onClick={()=>void addCourse()} className="min-h-11 w-full rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Agregar curso</button></div>
       </div>
-      <div className="divide-y divide-slate-100">{courses.map(c=><div key={c.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold text-slate-900">{c.name}</p><p className="text-xs text-slate-500">{grades.find(g=>g.id===c.grade_id)?.name||'Grado'} · {c.active?'Activo':'Inactivo'}</p></div><button type="button" disabled={saving} onClick={()=>void toggleCourse(c)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">{c.active?'Desactivar':'Activar'}</button></div>)}
+      <div className="divide-y divide-slate-100">{courses.map(c=><div key={c.id} className="flex items-center justify-between gap-3 py-3"><div><p className="text-sm font-semibold text-slate-900">{c.name}</p><p className="text-xs text-slate-500">{grades.find(g=>g.id===c.grade_id) ? displayGradeName(grades.find(g=>g.id===c.grade_id)!.name,grades.find(g=>g.id===c.grade_id)!.level_order) : 'Grado'} · {c.active?'Activo':'Inactivo'}</p></div><button type="button" disabled={saving} onClick={()=>void toggleCourse(c)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">{c.active?'Desactivar':'Activar'}</button></div>)}
       {courses.length===0&&<p className="py-3 text-sm text-slate-500">Todavía no hay cursos registrados.</p>}</div>
     </section>
 
@@ -207,15 +211,15 @@ export const CourseAssignmentsView: React.FC = () => {
       {teachers.filter(t=>t.active).length===0?<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Primero registra al menos un docente.</p>:<>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-medium text-slate-700">Docente<select value={teacherId} onChange={e=>setTeacherId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{teachers.filter(t=>t.active).map(t=><option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
-          <label className="text-sm font-medium text-slate-700">Grado<select value={assignmentGrade} onChange={e=>{setAssignmentGrade(e.target.value);setSectionId('');setCourseId('');}} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{grades.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+          <label className="text-sm font-medium text-slate-700">Grado / año<select value={assignmentGrade} onChange={e=>{setAssignmentGrade(e.target.value);setSectionId('');setCourseId('');}} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{grades.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
           <label className="text-sm font-medium text-slate-700">Sección<select value={sectionId} onChange={e=>setSectionId(e.target.value)} disabled={!assignmentGrade} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{filteredSections.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
           <label className="text-sm font-medium text-slate-700">Curso<select value={courseId} onChange={e=>setCourseId(e.target.value)} disabled={!assignmentGrade} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{filteredCourses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         </div>
         <button type="button" disabled={saving||!teacherId||!assignmentGrade||!sectionId||!courseId} onClick={()=>void addAssignment()} className="min-h-11 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Guardar asignación</button>
       </>}
-      <div className="divide-y divide-slate-100">{assignments.map(a=><div key={a.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-slate-900">{a.grade_name} · {a.section_name} · {a.course_name}</p><p className="text-xs text-slate-500">Docente: {a.teacher_name}</p></div><button type="button" onClick={()=>{setReassignId(a.id);setNewTeacherId('');}} className="self-start rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">Cambiar docente</button></div>)}
+      <div className="divide-y divide-slate-100">{assignments.map(a=><div key={a.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-slate-900">{displayGradeName(a.grade_name,grades.find(g=>g.id===a.grade_id)?.level_order)} · {a.section_name} · {a.course_name}</p><p className="text-xs text-slate-500">Docente: {a.teacher_name}</p></div><button type="button" onClick={()=>{setReassignId(a.id);setNewTeacherId('');}} className="self-start rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">Cambiar docente</button></div>)}
       {assignments.length===0&&<p className="py-3 text-sm text-slate-500">Todavía no hay asignaciones para este año escolar.</p>}</div>
-      {selectedAssignment&&<div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"><p className="text-sm font-semibold text-slate-900">Cambiar docente de {selectedAssignment.course_name} · {selectedAssignment.grade_name} · {selectedAssignment.section_name}</p><select value={newTeacherId} onChange={e=>setNewTeacherId(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">Seleccionar nuevo docente</option>{teachers.filter(t=>t.active&&t.id!==selectedAssignment.teacher_id).map(t=><option key={t.id} value={t.id}>{t.full_name}</option>)}</select><div className="flex flex-wrap gap-2"><button type="button" disabled={saving||!newTeacherId} onClick={()=>void reassignTeacher()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Confirmar cambio</button><button type="button" onClick={()=>setReassignId('')} className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700">Cancelar</button></div><p className="text-xs text-slate-500">La asignación anterior se conserva para mantener el historial de evaluaciones.</p></div>}
+      {selectedAssignment&&<div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"><p className="text-sm font-semibold text-slate-900">Cambiar docente de {selectedAssignment.course_name} · {displayGradeName(selectedAssignment.grade_name,grades.find(g=>g.id===selectedAssignment.grade_id)?.level_order)} · {selectedAssignment.section_name}</p><select value={newTeacherId} onChange={e=>setNewTeacherId(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">Seleccionar nuevo docente</option>{teachers.filter(t=>t.active&&t.id!==selectedAssignment.teacher_id).map(t=><option key={t.id} value={t.id}>{t.full_name}</option>)}</select><div className="flex flex-wrap gap-2"><button type="button" disabled={saving||!newTeacherId} onClick={()=>void reassignTeacher()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Confirmar cambio</button><button type="button" onClick={()=>setReassignId('')} className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700">Cancelar</button></div><p className="text-xs text-slate-500">La asignación anterior se conserva para mantener el historial de evaluaciones.</p></div>}
     </section>
   </div>;
 };
