@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { KeyRound, LockKeyhole } from 'lucide-react';
+import { KeyRound, LockKeyhole, Eye, EyeOff } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase';
 
 type Grade = { id:string; name:string };
@@ -40,6 +40,7 @@ export const CourseAssignmentsView: React.FC = () => {
   const [notice,setNotice] = useState('');
   const [issuedCode,setIssuedCode] = useState('');
   const [issuedFor,setIssuedFor] = useState('');
+  const [teacherCodes,setTeacherCodes] = useState<Record<string,{suffix:string;full:string;loading:boolean}>>({});
 
   const filteredSections = useMemo(()=>sections.filter(s=>s.grade_id===assignmentGrade),[sections,assignmentGrade]);
   const filteredCourses = useMemo(()=>courses.filter(c=>c.grade_id===assignmentGrade && c.active),[courses,assignmentGrade]);
@@ -65,6 +66,9 @@ export const CourseAssignmentsView: React.FC = () => {
     setSections((sectionRes.data||[]) as Section[]);
     setCourses((courseRes.data||[]) as Course[]);
     setTeachers((teacherRes.data||[]) as Teacher[]);
+    const {data:codeRows,error:codeError}=await db.from('access_codes').select('entity_id,code_suffix').eq('entity_type','docente').eq('active',true);
+    if(codeError) throw codeError;
+    setTeacherCodes(Object.fromEntries((codeRows||[]).map((row:any)=>[row.entity_id,{suffix:row.code_suffix||'••',full:'',loading:false}])));
     const {data:assigned,error:assignmentError} = await db.from('teacher_assignments')
       .select('id,teacher_id,school_year_id,grade_id,section_id,course_id,active,teachers(full_name),sections(name),courses(name)')
       .eq('school_year_id',yearRes.data.id).eq('active',true);
@@ -117,6 +121,21 @@ export const CourseAssignmentsView: React.FC = () => {
     finally{setSaving(false);}
   }
 
+  async function toggleTeacherCode(teacherId:string) {
+    const current=teacherCodes[teacherId];
+    if(current?.full){setTeacherCodes(prev=>({...prev,[teacherId]:{...prev[teacherId],full:''}}));return;}
+    if(!db)return;
+    setTeacherCodes(prev=>({...prev,[teacherId]:{suffix:current?.suffix||'••',full:'',loading:true}}));
+    try{
+      const {data,error:err}=await db.rpc('fn_admin_get_teacher_access_code',{p_teacher_id:teacherId});
+      if(err)throw err;
+      setTeacherCodes(prev=>({...prev,[teacherId]:{suffix:prev[teacherId]?.suffix||'••',full:data||'',loading:false}}));
+    }catch(e){
+      setTeacherCodes(prev=>({...prev,[teacherId]:{suffix:prev[teacherId]?.suffix||'••',full:'',loading:false}}));
+      setError(e instanceof Error?e.message:'No se pudo consultar el código del docente.');
+    }
+  }
+
   async function addAssignment() {
     if(!db||!yearId||!teacherId||!assignmentGrade||!sectionId||!courseId)return;
     setSaving(true);setError('');setNotice('');
@@ -164,7 +183,7 @@ export const CourseAssignmentsView: React.FC = () => {
         <div className="sm:col-span-2"><button type="submit" disabled={saving||!fullName.trim()} className="min-h-11 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Registrar docente y generar código</button></div>
       </form>
       {issuedCode&&<div className="rounded-xl border border-[#9CC9E8] bg-[#F0F7FC] p-4"><div className="flex items-center gap-2 text-sm font-bold text-[#003B82]"><KeyRound className="h-4 w-4"/>Código de acceso de {issuedFor}</div><p className="mt-2 text-center font-mono text-3xl font-bold tracking-[0.35em] text-[#003B82]">{issuedCode}</p><p className="mt-2 text-center text-xs text-slate-600">Entrégalo al docente. Por seguridad, no volverá a mostrarse completo.</p></div>}
-      <div className="divide-y divide-slate-100">{teachers.map(t=><div key={t.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-slate-900">{t.full_name}</p><p className="text-xs text-slate-500">{t.specialty||"Sin especialidad"} · {t.active?"Activo":"Inactivo"}</p></div><span className="inline-flex min-h-10 items-center gap-2 self-start rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600"><LockKeyhole className="h-3.5 w-3.5"/>Código fijo · no renovable</span></div>)}
+      <div className="divide-y divide-slate-100">{teachers.map(t=>{const code=teacherCodes[t.id];return <div key={t.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-slate-900">{t.full_name}</p><p className="text-xs text-slate-500">{t.specialty||"Sin especialidad"} · {t.active?"Activo":"Inactivo"}</p></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-semibold tracking-wider text-slate-700">Código: {code?.full||('••••••'+(code?.suffix||'••'))}</span><button type="button" disabled={!t.active||code?.loading} onClick={()=>void toggleTeacherCode(t.id)} aria-label={code?.full?'Ocultar código':'Mostrar código'} title={code?.full?'Ocultar código':'Mostrar código'} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">{code?.loading?'Consultando…':code?.full?<><EyeOff className="h-4 w-4"/>Ocultar</>:<><Eye className="h-4 w-4"/>Ver</>}</button><span className="inline-flex items-center gap-1 text-xs text-slate-500"><LockKeyhole className="h-3.5 w-3.5"/>Fijo</span></div></div>})}
       {teachers.length===0&&<p className="py-3 text-sm text-slate-500">Todavía no hay docentes registrados.</p>}</div>
     </section>
 
