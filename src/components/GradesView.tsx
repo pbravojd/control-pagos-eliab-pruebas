@@ -91,6 +91,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
 
   const roster = useMemo(() => isParent ? students : students.filter((s) => assignment && s.grade_id === assignment.grade_id && s.section_id === assignment.section_id), [students,assignment,isParent]);
 
+  // Annual results are refreshed after the database recalculates them on period closure.
   async function refreshAnnualAverages() {
     if (!db || !yearId) return;
     const { data, error: annualError } = await db
