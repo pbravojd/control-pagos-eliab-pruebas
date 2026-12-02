@@ -126,7 +126,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     try {
       const { data: auth } = await db.auth.getUser();
       if (!auth.user) throw new Error('La sesión ha vencido.');
-      for (const student of reportRoster) {
+      for (const student of roster) {
         const raw = scores[student.enrollment_id];
         if (raw === undefined || raw.trim() === '') continue;
         const score = Number(raw);
