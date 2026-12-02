@@ -44,6 +44,7 @@ const NAV_ITEMS: {
   { id: 'attendance', label: 'Asistencias', mobileLabel: 'Asist.', icon: ClipboardCheck },
   { id: 'conduct', label: 'Conducta', mobileLabel: 'Conducta', icon: ShieldCheck },
   { id: 'grades', label: 'Calificaciones', mobileLabel: 'Notas', icon: GraduationCap },
+  { id: 'course-assignments', label: 'Cursos y docentes', mobileLabel: 'Cursos', icon: BookOpen },
 ];
 
 export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
