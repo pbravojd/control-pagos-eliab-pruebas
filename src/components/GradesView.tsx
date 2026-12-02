@@ -148,6 +148,36 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     finally { setSaving(false); }
   }
 
+  async function changeBimesterStatus(action: 'close' | 'reopen') {
+    if (!db || !bimester || !isAdmin) return;
+    const verb = action === 'close' ? 'cerrar' : 'reabrir';
+    const reason = window.prompt('Indica el motivo para ' + verb + ' el bimestre ' + bimester.name + ':');
+    if (!reason?.trim()) return;
+    const warning = action === 'close'
+      ? 'No se podrán modificar notas ni asistencias hasta reabrirlo.'
+      : 'Los docentes podrán volver a registrar y corregir información.';
+    if (!window.confirm('¿Confirmas ' + verb + ' el bimestre ' + bimester.name + '? ' + warning)) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const { error: rpcError } = await db.rpc(
+        action === 'close' ? 'fn_close_bimester' : 'fn_reopen_bimester',
+        { p_bimester_id: bimester.id, p_reason: reason.trim() }
+      );
+      if (rpcError) throw rpcError;
+      const { data, error: loadError } = await db
+        .from('bimesters')
+        .select('id,name,start_date,end_date,is_closed')
+        .eq('school_year_id', yearId)
+        .order('bimester_number');
+      if (loadError) throw loadError;
+      setBimesters((data || []) as Bimester[]);
+      setNotice(action === 'close' ? 'Bimestre cerrado correctamente.' : 'Bimestre reabierto correctamente.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo ' + verb + ' el bimestre.');
+    } finally {
+      setSaving(false);
+    }
+  }
   async function downloadPdf() {
     if (!db || !bimester || reportEvaluations.length === 0) return;
     try {
@@ -192,6 +222,12 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       <label className="text-sm font-medium text-slate-700">Evaluación<select value={evaluationId} onChange={(e)=>setEvaluationId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">Seleccionar</option>{activeEvaluations.map((e)=><option key={e.id} value={e.id}>{e.category+' · '+e.title}</option>)}</select></label>
     </section>
     {bimester?.is_closed && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Bimestre cerrado. Para corregir notas, el administrador debe reabrirlo.</div>}
+    {isAdmin && bimester && <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+      <div><h2 className="text-sm font-bold text-slate-900">Administración del bimestre</h2><p className="mt-1 text-xs text-slate-500">El cierre verifica que los cursos y alumnos tengan sus calificaciones registradas.</p></div>
+      {bimester.is_closed
+        ? <button type="button" disabled={saving} onClick={()=>void changeBimesterStatus('reopen')} className="min-h-10 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 disabled:opacity-50">Reabrir bimestre</button>
+        : <button type="button" disabled={saving} onClick={()=>void changeBimesterStatus('close')} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Cerrar bimestre</button>}
+    </section>}
     {!isParent && assignment && !bimester?.is_closed && <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
       <label className="text-sm font-medium text-slate-700">Categoría<select value={category} onChange={(e)=>setCategory(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3">{CATEGORIES.map((c)=><option key={c}>{c}</option>)}</select></label>
       <label className="text-sm font-medium text-slate-700 sm:col-span-2">Nombre<input value={title} onChange={(e)=>setTitle(e.target.value)} placeholder="Ej. Práctica 1" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
