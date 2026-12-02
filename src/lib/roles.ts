@@ -7,7 +7,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 const ROLE_ALLOWED_VIEWS: Record<UserRole, AppView[]> = {
-  administrador: ['dashboard', 'students', 'register-payment', 'payments', 'pending', 'reports', 'attendance', 'conduct', 'grades'],
+  administrador: ['dashboard', 'students', 'register-payment', 'payments', 'pending', 'reports', 'attendance', 'conduct', 'grades', 'course-assignments'],
   docente: ['dashboard', 'attendance', 'conduct', 'grades'],
   padre_de_familia: ['dashboard', 'payments', 'grades'],
 };
