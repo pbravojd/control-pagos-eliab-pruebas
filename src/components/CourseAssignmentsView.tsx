@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { KeyRound, LockKeyhole, Eye, EyeOff } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase';
 
-type Grade = { id:string; name:string };
+type Grade = { id:string; name:string; sort_order:number; level_id:string; level_order:number };
 type Section = { id:string; grade_id:string; name:string };
 type Course = { id:string; grade_id:string; name:string; active:boolean };
 type Teacher = { id:string; user_id:string|null; full_name:string; specialty:string|null; phone:string|null; active:boolean };
@@ -59,21 +59,25 @@ export const CourseAssignmentsView: React.FC = () => {
 
   async function refresh() {
     if (!db) throw new Error('No hay conexión con Supabase.');
-    const [yearRes,gradeRes,sectionRes,courseRes,teacherRes] = await Promise.all([
+    const [yearRes,gradeRes,levelRes,sectionRes,courseRes,teacherRes] = await Promise.all([
       db.from('school_years').select('id,year').eq('active',true).eq('is_current',true).maybeSingle(),
-      db.from('grades').select('id,name').order('sort_order'),
+      db.from('grades').select('id,name,sort_order,level_id'),
+      db.from('levels').select('id,sort_order'),
       db.from('sections').select('id,grade_id,name').eq('active',true).order('name'),
       db.from('courses').select('id,grade_id,name,active').order('name'),
       db.from('teachers').select('id,user_id,full_name,specialty,phone,active').order('full_name')
     ]);
     if (yearRes.error) throw yearRes.error;
     if (gradeRes.error) throw gradeRes.error;
+    if (levelRes.error) throw levelRes.error;
     if (sectionRes.error) throw sectionRes.error;
     if (courseRes.error) throw courseRes.error;
     if (teacherRes.error) throw teacherRes.error;
     if (!yearRes.data) throw new Error('No hay un año escolar activo configurado.');
     setYearId(yearRes.data.id); setYearLabel(String(yearRes.data.year));
-    setGrades((gradeRes.data||[]) as Grade[]);
+    const levelOrderById = new Map((levelRes.data||[]).map((level:any)=>[level.id,Number(level.sort_order)||0]));
+    const orderedGrades = (gradeRes.data||[]).map((grade:any)=>({...grade,level_order:levelOrderById.get(grade.level_id)||0})).sort((a:any,b:any)=>a.level_order-b.level_order || (Number(a.sort_order)||0)-(Number(b.sort_order)||0) || a.name.localeCompare(b.name,'es'));
+    setGrades(orderedGrades as Grade[]);
     setSections((sectionRes.data||[]) as Section[]);
     setCourses((courseRes.data||[]) as Course[]);
     setTeachers((teacherRes.data||[]) as Teacher[]);
