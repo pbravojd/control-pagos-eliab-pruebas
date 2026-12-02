@@ -184,12 +184,27 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         if (raw === undefined || raw.trim() === '') continue;
         const score = Number(raw);
         if (!Number.isFinite(score) || score < 0 || score > 20) throw new Error('Todas las notas deben estar entre 0 y 20.');
-        const { error:err } = await db.from('student_grades').upsert({
-          evaluation_id:evaluation.id, enrollment_id:student.enrollment_id, school_year_id:yearId,
-          grade_id:student.grade_id, section_id:student.section_id, course_id:evaluation.course_id,
-          score, recorded_by:auth.user.id
-        }, { onConflict:'evaluation_id,enrollment_id' });
-        if (err) throw err;
+        const { data: existingGrade, error: existingError } = await db
+          .from('student_grades')
+          .select('id')
+          .eq('evaluation_id', evaluation.id)
+          .eq('enrollment_id', student.enrollment_id)
+          .maybeSingle();
+        if (existingError) throw existingError;
+        if (existingGrade) {
+          const { error: updateError } = await db
+            .from('student_grades')
+            .update({ score })
+            .eq('id', existingGrade.id);
+          if (updateError) throw updateError;
+        } else {
+          const { error: insertError } = await db.from('student_grades').insert({
+            evaluation_id:evaluation.id, enrollment_id:student.enrollment_id, school_year_id:yearId,
+            grade_id:student.grade_id, section_id:student.section_id, course_id:evaluation.course_id,
+            score, recorded_by:auth.user.id
+          });
+          if (insertError) throw insertError;
+        }
       }
       const { data: avgRows, error: avgError } = await db.from('bimester_averages').select('enrollment_id,average,status').eq('bimester_id',bimesterId).eq('course_id',evaluation.course_id);
       if (avgError) throw avgError;
