@@ -14,6 +14,17 @@ function generateAccessCode(): string {
   return String(10_000_000 + (values[0] % 90_000_000));
 }
 
+function getLoadErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) return error.message;
+  if (error && typeof error === 'object') {
+    const value = error as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown };
+    const parts = [value.message, value.details, value.hint].filter((part): part is string => typeof part === 'string' && part.length > 0);
+    if (parts.length) return parts.join(' · ');
+    if (typeof value.code === 'string') return `Error de Supabase (${value.code}).`;
+  }
+  return fallback;
+}
+
 export const CourseAssignmentsView: React.FC = () => {
   const db = getSupabaseClient();
   const [yearId,setYearId] = useState('');
@@ -83,7 +94,7 @@ export const CourseAssignmentsView: React.FC = () => {
 
   useEffect(()=>{
     let alive=true;
-    (async()=>{try{await refresh();}catch(e){if(alive)setError(e instanceof Error?e.message:'No se pudo cargar la configuración.');}finally{if(alive)setLoading(false);}})();
+    (async()=>{try{await refresh();}catch(e){if(alive)setError(getLoadErrorMessage(e,'No se pudo cargar la configuración.'));}finally{if(alive)setLoading(false);}})();
     return ()=>{alive=false;};
   },[]);
 
