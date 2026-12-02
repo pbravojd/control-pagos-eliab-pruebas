@@ -51,9 +51,11 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         const roster = (enrollments || []).map((r:any) => ({ enrollment_id:r.id, student_id:r.student_id, grade_id:r.grade_id, section_id:r.section_id, student_name:r.students?.full_name || [r.students?.first_names,r.students?.last_names].filter(Boolean).join(' '), grade_name:r.grades?.name || '', section_name:r.sections?.name || '' }));
         let mapped: Assignment[] = [];
         if (!isParent) {
-          const { data: assigned, error: aErr } = await db.from('teacher_assignments').select('id,school_year_id,grade_id,section_id,course_id,grades(name),sections(name),courses(name)').eq('school_year_id',schoolYear.id).eq('active',true);
+          const { data: assigned, error: aErr } = await db.from('teacher_assignments').select('id,school_year_id,grade_id,section_id,course_id,teachers(full_name),sections(name),courses(name)').eq('school_year_id',schoolYear.id).eq('active',true);
+          const { data: gradeCatalog, error: gradeCatalogError } = await db.from('grades').select('id,name');
+          if (gradeCatalogError) throw gradeCatalogError;
           if (aErr) throw aErr;
-          mapped = (assigned || []).map((a:any) => ({ id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:a.grades?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }));
+          mapped = (assigned || []).map((a:any) => ({ id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }));
         }
         if (!alive) return;
         setYearId(schoolYear.id); setYear(String(schoolYear.year)); setBimesters(periods || []); setStudents(roster);
