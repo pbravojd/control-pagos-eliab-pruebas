@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { getSupabaseClient } from '../lib/supabase';
 
-const CATEGORIES = ['Prácticas', 'Tareas', 'Participación', 'Exámenes', 'Exposiciones'];
+const CATEGORIES = ['Prácticas', 'Tareas', 'Participación', 'Exámenes', 'Exposición'];
 type Props = { role: 'administrador' | 'docente' | 'padre_de_familia' };
 type Assignment = { id: string; school_year_id: string; grade_id: string; section_id: string; course_id: string; grade_name: string; section_name: string; course_name: string };
 type StudentRow = { enrollment_id: string; student_id: string; grade_id: string; section_id: string; student_name: string; grade_name: string; section_name: string };
@@ -24,6 +24,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
   const [evaluationId, setEvaluationId] = useState('');
   const [scores, setScores] = useState<Record<string,string>>({});
+  const [averages, setAverages] = useState<Record<string,{average:number|null;status:string}>>({});
   const [category, setCategory] = useState('Prácticas');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0,10));
@@ -78,6 +79,10 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const activeEvaluations = useMemo(() => evaluations.filter((e) => isParent
     ? students.some((s) => s.grade_id === e.grade_id && s.section_id === e.section_id)
     : !!assignment && e.teacher_assignment_id === assignment.id), [evaluations,assignment,isParent,students]);
+  const reportEvaluations = useMemo(() => isParent
+    ? evaluations.filter((e) => students.some((s) => s.grade_id === e.grade_id && s.section_id === e.section_id))
+    : isAdmin ? evaluations : evaluations.filter((e) => assignments.some((a) => a.id === e.teacher_assignment_id)),
+    [evaluations,students,isAdmin,isParent,assignments]);
 
   const roster = useMemo(() => isParent ? students : students.filter((s) => assignment && s.grade_id === assignment.grade_id && s.section_id === assignment.section_id), [students,assignment,isParent]);
 
@@ -88,6 +93,10 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         if (err) setError(err.message);
         else { const next:Record<string,string> = {}; (data || []).forEach((r:any) => { next[r.enrollment_id] = String(r.score); }); setScores(next); }
       });
+    if (evaluation) {
+      db.from('bimester_averages').select('enrollment_id,average,status').eq('bimester_id',bimesterId).eq('course_id',evaluation.course_id)
+        .then(({data,error:err}) => { if (err) setError(err.message); else { const next:Record<string,{average:number|null;status:string}> = {}; (data || []).forEach((r:any) => { next[r.enrollment_id] = {average:r.average,status:r.status}; }); setAverages(next); } });
+    }
   }, [evaluationId]);
 
   async function addEvaluation() {
@@ -115,7 +124,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     try {
       const { data: auth } = await db.auth.getUser();
       if (!auth.user) throw new Error('La sesión ha vencido.');
-      for (const student of roster) {
+      for (const student of reportRoster) {
         const raw = scores[student.enrollment_id];
         if (raw === undefined || raw.trim() === '') continue;
         const score = Number(raw);
@@ -135,18 +144,19 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   async function downloadPdf() {
     if (!db || !bimester || activeEvaluations.length === 0) return;
     try {
-      const ids = activeEvaluations.map((e) => e.id);
+      const ids = reportEvaluations.map((e) => e.id);
       const { data, error:err } = await db.from('student_grades').select('enrollment_id,evaluation_id,score').in('evaluation_id',ids);
       if (err) throw err;
+      const reportRoster = isParent ? students : isAdmin ? students : students.filter((s) => assignments.some((a) => a.grade_id === s.grade_id && a.section_id === s.section_id));
       const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
       doc.setFontSize(15); doc.text('I.E.P. ELIAB - REPORTE GENERAL DE CALIFICACIONES',14,14);
       doc.setFontSize(10); doc.text('Año escolar ' + year + ' · ' + bimester.name,14,21);
       const rows:any[] = [];
       for (const student of roster) {
         const studentGrades = (data || []).filter((r:any) => r.enrollment_id === student.enrollment_id);
-        const courseIds = Array.from(new Set(activeEvaluations.filter((ev) => student.grade_id === ev.grade_id && student.section_id === ev.section_id).map((ev) => ev.course_id)));
+        const courseIds = Array.from(new Set(reportEvaluations.filter((ev) => student.grade_id === ev.grade_id && student.section_id === ev.section_id).map((ev) => ev.course_id)));
         for (const courseId of courseIds) {
-          const courseEvals = activeEvaluations.filter((ev) => ev.course_id === courseId && ev.grade_id === student.grade_id && ev.section_id === student.section_id);
+          const courseEvals = reportEvaluations.filter((ev) => ev.course_id === courseId && ev.grade_id === student.grade_id && ev.section_id === student.section_id);
           const details = courseEvals.map((ev) => {
             const grade = studentGrades.find((g:any) => g.evaluation_id === ev.id);
             return ev.category + ' - ' + ev.title + ': ' + (grade ? Number(grade.score).toFixed(2) : '—');
@@ -181,9 +191,9 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     </section>}
     {evaluation && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h2 className="font-bold text-slate-900">{evaluation.category+' · '+evaluation.title}</h2><p className="text-xs text-slate-500">{roster.length} alumno(s)</p></div>{!isParent && !bimester?.is_closed && <button type="button" disabled={saving} onClick={()=>void saveScores()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">{saving?'Guardando...':'Guardar notas'}</button>}</div>
-      <div className="divide-y divide-slate-100">{roster.map((s,i)=><div key={s.enrollment_id} className="grid grid-cols-[32px_minmax(0,1fr)_100px] items-center gap-3 px-4 py-3"><span className="text-xs text-slate-400">{i+1}</span><div><p className="text-sm font-semibold text-slate-900">{s.student_name}</p><p className="text-xs text-slate-500">{s.grade_name+' · '+s.section_name}</p></div><input aria-label={'Nota de '+s.student_name} type="number" min="0" max="20" step="0.01" value={scores[s.enrollment_id]||''} disabled={isParent||!!bimester?.is_closed} onChange={(e)=>setScores((old)=>({...old,[s.enrollment_id]:e.target.value}))} className="min-h-10 w-full rounded-lg border border-slate-300 px-2 text-center text-sm disabled:bg-slate-100"/></div>)}</div>
+      <div className="divide-y divide-slate-100">{roster.map((s,i)=><div key={s.enrollment_id} className="grid grid-cols-[32px_minmax(0,1fr)_100px] items-center gap-3 px-4 py-3"><span className="text-xs text-slate-400">{i+1}</span><div><p className="text-sm font-semibold text-slate-900">{s.student_name}</p><p className="text-xs text-slate-500">{s.grade_name+' · '+s.section_name} · Promedio: {averages[s.enrollment_id]?.status === 'calculado' ? Number(averages[s.enrollment_id].average).toFixed(2) : 'Pendiente'}</p></div><input aria-label={'Nota de '+s.student_name} type="number" min="0" max="20" step="0.01" value={scores[s.enrollment_id]||''} disabled={isParent||!!bimester?.is_closed} onChange={(e)=>setScores((old)=>({...old,[s.enrollment_id]:e.target.value}))} className="min-h-10 w-full rounded-lg border border-slate-300 px-2 text-center text-sm disabled:bg-slate-100"/></div>)}</div>
     </section>}
     {!isParent && assignments.length===0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Aún no hay cursos ni asignaciones docentes. El administrador debe configurarlos antes de registrar notas.</div>}
-    <div className="flex justify-end"><button type="button" disabled={!activeEvaluations.length} onClick={()=>void downloadPdf()} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">Descargar reporte general PDF</button></div>
+    <div className="flex justify-end"><button type="button" disabled={!reportEvaluations.length} onClick={()=>void downloadPdf()} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">Descargar reporte general PDF</button></div>
   </div>;
 };
