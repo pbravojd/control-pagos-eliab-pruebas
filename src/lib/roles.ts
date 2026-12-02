@@ -7,9 +7,9 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 const ROLE_ALLOWED_VIEWS: Record<UserRole, AppView[]> = {
-  administrador: ['dashboard', 'students', 'register-payment', 'payments', 'pending', 'reports', 'attendance', 'conduct'],
-  docente: ['dashboard', 'attendance', 'conduct'],
-  padre_de_familia: ['dashboard', 'payments'],
+  administrador: ['dashboard', 'students', 'register-payment', 'payments', 'pending', 'reports', 'attendance', 'conduct', 'grades'],
+  docente: ['dashboard', 'attendance', 'conduct', 'grades'],
+  padre_de_familia: ['dashboard', 'payments', 'grades'],
 };
 
 export function canAccessView(role: UserRole | null, view: AppView): boolean {
