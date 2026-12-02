@@ -4,6 +4,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { AttendanceView } from './components/AttendanceView';
 import { ConductView } from './components/ConductView';
 import { GradesView } from './components/GradesView';
+import { CourseAssignmentsView } from './components/CourseAssignmentsView';
 import { DashboardView } from './components/DashboardView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PaymentsQueryView } from './components/PaymentsQueryView';
@@ -384,6 +385,7 @@ export default function App() {
             {currentView === 'attendance' && <AttendanceView />}
             {currentView === 'conduct' && <ConductView isAdmin={userRole === 'administrador'} />}
             {currentView === 'grades' && userRole && <GradesView role={userRole} />}
+            {currentView === 'course-assignments' && userRole === 'administrador' && <CourseAssignmentsView />}
 
             {currentView === 'dashboard' && userRole === 'docente' ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
