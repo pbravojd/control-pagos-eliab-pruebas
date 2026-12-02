@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { KeyRound, RefreshCw } from 'lucide-react';
+import { KeyRound, LockKeyhole } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase';
 
 type Grade = { id:string; name:string };
@@ -117,17 +117,6 @@ export const CourseAssignmentsView: React.FC = () => {
     finally{setSaving(false);}
   }
 
-  async function regenerateTeacherCode(teacher:Teacher) {
-    if(!db)return;setSaving(true);setError('');setNotice('');setIssuedCode('');
-    const newCode=generateAccessCode();
-    try{
-      const {error:err}=await db.rpc('fn_admin_set_access_code',{p_entity_type:'docente',p_entity_id:teacher.id,p_code:newCode});
-      if(err)throw err;
-      setIssuedCode(newCode);setIssuedFor(teacher.full_name);setNotice('Código renovado. El código anterior ya no permite ingresar.');
-    }catch(e){setError(e instanceof Error?e.message:'No se pudo renovar el código.');}
-    finally{setSaving(false);}
-  }
-
   async function addAssignment() {
     if(!db||!yearId||!teacherId||!assignmentGrade||!sectionId||!courseId)return;
     setSaving(true);setError('');setNotice('');
@@ -167,7 +156,7 @@ export const CourseAssignmentsView: React.FC = () => {
     </section>
 
     <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-      <div><h2 className="font-bold text-slate-900">2. Registrar docentes y generar códigos</h2><p className="text-sm text-slate-500">El profesor ingresará únicamente con su código personal de 8 dígitos.</p></div>
+      <div><h2 className="font-bold text-slate-900">2. Registrar docentes y generar códigos fijos</h2><p className="text-sm text-slate-500">Cada docente recibe un código personal de 8 dígitos al registrarse. El código queda fijo y no se puede regenerar.</p></div>
       <form onSubmit={createTeacher} className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium text-slate-700 sm:col-span-2">Nombres y apellidos *<input required value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Nombre completo del docente" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
         <label className="text-sm font-medium text-slate-700">Especialidad<input value={specialty} onChange={e=>setSpecialty(e.target.value)} placeholder="Ej. Matemática" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
@@ -175,7 +164,7 @@ export const CourseAssignmentsView: React.FC = () => {
         <div className="sm:col-span-2"><button type="submit" disabled={saving||!fullName.trim()} className="min-h-11 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Registrar docente y generar código</button></div>
       </form>
       {issuedCode&&<div className="rounded-xl border border-[#9CC9E8] bg-[#F0F7FC] p-4"><div className="flex items-center gap-2 text-sm font-bold text-[#003B82]"><KeyRound className="h-4 w-4"/>Código de acceso de {issuedFor}</div><p className="mt-2 text-center font-mono text-3xl font-bold tracking-[0.35em] text-[#003B82]">{issuedCode}</p><p className="mt-2 text-center text-xs text-slate-600">Entrégalo al docente. Por seguridad, no volverá a mostrarse completo.</p></div>}
-      <div className="divide-y divide-slate-100">{teachers.map(t=><div key={t.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-slate-900">{t.full_name}</p><p className="text-xs text-slate-500">{t.specialty||"Sin especialidad"} · {t.active?"Activo":"Inactivo"}</p></div><button type="button" disabled={saving||!t.active} onClick={()=>void regenerateTeacherCode(t)} className="inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5"/>Generar/renovar código</button></div>)}
+      <div className="divide-y divide-slate-100">{teachers.map(t=><div key={t.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-slate-900">{t.full_name}</p><p className="text-xs text-slate-500">{t.specialty||"Sin especialidad"} · {t.active?"Activo":"Inactivo"}</p></div><span className="inline-flex min-h-10 items-center gap-2 self-start rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600"><LockKeyhole className="h-3.5 w-3.5"/>Código fijo · no renovable</span></div>)}
       {teachers.length===0&&<p className="py-3 text-sm text-slate-500">Todavía no hay docentes registrados.</p>}</div>
     </section>
 
