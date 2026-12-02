@@ -5,6 +5,7 @@ import { AttendanceView } from './components/AttendanceView';
 import { ConductView } from './components/ConductView';
 import { GradesView } from './components/GradesView';
 import { CourseAssignmentsView } from './components/CourseAssignmentsView';
+import { ParentAccessView } from './components/ParentAccessView';
 import { DashboardView } from './components/DashboardView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PaymentsQueryView } from './components/PaymentsQueryView';
@@ -31,7 +32,7 @@ import {
   updateStudent,
 } from './lib/dataService';
 import { getSupabaseClient, initSupabase, isSupabaseConfigured } from './lib/supabase';
-import { canAccessView } from './lib/roles';
+import { canAccessView, ROLE_LABELS } from './lib/roles';
 import type {
   AppView,
   Grade,
@@ -315,6 +316,14 @@ export default function App() {
     );
   }
 
+  if (supabaseReady && session && userRole === null && session.user.is_anonymous) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-600">
+        Verificando código de acceso...
+      </div>
+    );
+  }
+
   if (supabaseReady && session && userRole === null) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
@@ -342,7 +351,7 @@ export default function App() {
       <SidebarLayout
         currentView={currentView}
         onNavigate={setCurrentView}
-        userEmail={session?.user?.email ?? null}
+        userEmail={session?.user?.email ?? (userRole ? ROLE_LABELS[userRole] : null)}
         userRole={userRole}
         isPreviewMode={previewMode}
         onSignOut={handleSignOut}
@@ -386,6 +395,7 @@ export default function App() {
             {currentView === 'conduct' && <ConductView isAdmin={userRole === 'administrador'} />}
             {currentView === 'grades' && userRole && <GradesView role={userRole} />}
             {currentView === 'course-assignments' && userRole === 'administrador' && <CourseAssignmentsView />}
+            {currentView === 'parent-access' && userRole === 'administrador' && <ParentAccessView />}
 
             {currentView === 'dashboard' && userRole === 'docente' ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
