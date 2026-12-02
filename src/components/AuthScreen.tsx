@@ -67,9 +67,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
         p_expected_role: role,
       });
 
-      if (error || !data?.ok) {
+      const claimResult = data as { ok?: boolean; message?: string } | null;
+      if (error || !claimResult?.ok) {
         await supabase.auth.signOut();
-        setErrorMsg(data?.message || 'No se pudo validar el código. Inténtalo nuevamente.');
+        setErrorMsg(claimResult?.message || 'No se pudo validar el código. Inténtalo nuevamente.');
         return;
       }
 
