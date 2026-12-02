@@ -11,6 +11,7 @@ import {
   LogOut,
   PlusCircle,
   Users,
+  UserRoundCheck,
 } from 'lucide-react';
 import { ChristianWatermark } from './ChristianWatermark';
 import { OfficialBadge } from './OfficialBadge';
@@ -45,6 +46,7 @@ const NAV_ITEMS: {
   { id: 'conduct', label: 'Conducta', mobileLabel: 'Conducta', icon: ShieldCheck },
   { id: 'grades', label: 'Calificaciones', mobileLabel: 'Notas', icon: GraduationCap },
   { id: 'course-assignments', label: 'Cursos y docentes', mobileLabel: 'Cursos', icon: BookOpen },
+  { id: 'parent-access', label: 'Acceso de familias', mobileLabel: 'Familias', icon: UserRoundCheck },
 ];
 
 export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
