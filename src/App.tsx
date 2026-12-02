@@ -102,7 +102,7 @@ export default function App() {
       });
 
       const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => {
-        setAuthChecked(false);
+        if (!nextSession?.user.is_anonymous) setAuthChecked(false);
         setSession(nextSession ?? null);
         void resolveProfileRole(nextSession ?? null).then((role) => {
           if (!mounted) return;
@@ -160,7 +160,7 @@ export default function App() {
 
   useEffect(() => {
     if (!authChecked) return;
-    if (supabaseReady && !session) {
+    if (supabaseReady && (!session || (session.user.is_anonymous && userRole === null))) {
       setGrades([]);
       setSections([]);
       setSchoolYears([]);
@@ -313,14 +313,6 @@ export default function App() {
         <SupabaseGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
         <OfflineIndicator />
       </>
-    );
-  }
-
-  if (supabaseReady && session && userRole === null && session.user.is_anonymous) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-600">
-        Verificando código de acceso...
-      </div>
     );
   }
 
