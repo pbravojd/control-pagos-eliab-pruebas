@@ -1,12 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { KeyRound, RefreshCw } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase';
 
 type Grade = { id:string; name:string };
 type Section = { id:string; grade_id:string; name:string };
 type Course = { id:string; grade_id:string; name:string; active:boolean };
-type Teacher = { id:string; user_id:string; full_name:string; specialty:string|null; phone:string|null; active:boolean };
-type Profile = { id:string; email:string; full_name:string; role:string; active:boolean };
+type Teacher = { id:string; user_id:string|null; full_name:string; specialty:string|null; phone:string|null; active:boolean };
 type Assignment = { id:string; teacher_id:string; school_year_id:string; grade_id:string; section_id:string; course_id:string; active:boolean; teacher_name:string; grade_name:string; section_name:string; course_name:string };
+
+function generateAccessCode(): string {
+  const values = new Uint32Array(1);
+  crypto.getRandomValues(values);
+  return String(10_000_000 + (values[0] % 90_000_000));
+}
 
 export const CourseAssignmentsView: React.FC = () => {
   const db = getSupabaseClient();
@@ -16,11 +22,10 @@ export const CourseAssignmentsView: React.FC = () => {
   const [sections,setSections] = useState<Section[]>([]);
   const [courses,setCourses] = useState<Course[]>([]);
   const [teachers,setTeachers] = useState<Teacher[]>([]);
-  const [profiles,setProfiles] = useState<Profile[]>([]);
   const [assignments,setAssignments] = useState<Assignment[]>([]);
   const [courseGrade,setCourseGrade] = useState('');
   const [courseName,setCourseName] = useState('');
-  const [profileId,setProfileId] = useState('');
+  const [fullName,setFullName] = useState('');
   const [specialty,setSpecialty] = useState('');
   const [phone,setPhone] = useState('');
   const [teacherId,setTeacherId] = useState('');
@@ -33,35 +38,33 @@ export const CourseAssignmentsView: React.FC = () => {
   const [saving,setSaving] = useState(false);
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
+  const [issuedCode,setIssuedCode] = useState('');
+  const [issuedFor,setIssuedFor] = useState('');
 
   const filteredSections = useMemo(()=>sections.filter(s=>s.grade_id===assignmentGrade),[sections,assignmentGrade]);
   const filteredCourses = useMemo(()=>courses.filter(c=>c.grade_id===assignmentGrade && c.active),[courses,assignmentGrade]);
-  const unlinkedProfiles = useMemo(()=>profiles.filter(p=>p.role==='docente' && !teachers.some(t=>t.user_id===p.id)),[profiles,teachers]);
   const selectedAssignment = assignments.find(a=>a.id===reassignId) || null;
 
   async function refresh() {
     if (!db) throw new Error('No hay conexión con Supabase.');
-    const [yearRes,gradeRes,sectionRes,courseRes,teacherRes,profileRes] = await Promise.all([
+    const [yearRes,gradeRes,sectionRes,courseRes,teacherRes] = await Promise.all([
       db.from('school_years').select('id,year').eq('active',true).eq('is_current',true).maybeSingle(),
       db.from('grades').select('id,name').order('sort_order'),
       db.from('sections').select('id,grade_id,name').eq('active',true).order('name'),
       db.from('courses').select('id,grade_id,name,active').order('name'),
-      db.from('teachers').select('id,user_id,full_name,specialty,phone,active').order('full_name'),
-      db.from('user_profiles').select('id,email,full_name,role,active').eq('role','docente').eq('active',true).order('full_name')
+      db.from('teachers').select('id,user_id,full_name,specialty,phone,active').order('full_name')
     ]);
     if (yearRes.error) throw yearRes.error;
     if (gradeRes.error) throw gradeRes.error;
     if (sectionRes.error) throw sectionRes.error;
     if (courseRes.error) throw courseRes.error;
     if (teacherRes.error) throw teacherRes.error;
-    if (profileRes.error) throw profileRes.error;
     if (!yearRes.data) throw new Error('No hay un año escolar activo configurado.');
     setYearId(yearRes.data.id); setYearLabel(String(yearRes.data.year));
     setGrades((gradeRes.data||[]) as Grade[]);
     setSections((sectionRes.data||[]) as Section[]);
     setCourses((courseRes.data||[]) as Course[]);
     setTeachers((teacherRes.data||[]) as Teacher[]);
-    setProfiles((profileRes.data||[]) as Profile[]);
     const {data:assigned,error:assignmentError} = await db.from('teacher_assignments')
       .select('id,teacher_id,school_year_id,grade_id,section_id,course_id,active,teachers(full_name),sections(name),courses(name)')
       .eq('school_year_id',yearRes.data.id).eq('active',true);
@@ -100,14 +103,28 @@ export const CourseAssignmentsView: React.FC = () => {
     finally{setSaving(false);}
   }
 
-  async function linkTeacher() {
-    if(!db || !profileId)return;setSaving(true);setError('');setNotice('');
+  async function createTeacher(e:React.FormEvent) {
+    e.preventDefault();
+    if(!db || !fullName.trim()) return;
+    setSaving(true);setError('');setNotice('');setIssuedCode('');
+    const newCode=generateAccessCode();
     try{
-      const profile=profiles.find(p=>p.id===profileId);if(!profile)throw new Error('Selecciona una cuenta docente válida.');
-      const {error:err}=await db.from('teachers').insert({user_id:profile.id,full_name:profile.full_name,specialty:specialty.trim()||null,phone:phone.trim()||null,active:true});
+      const {data,error:err}=await db.rpc('fn_admin_create_teacher_with_code',{p_full_name:fullName.trim(),p_specialty:specialty.trim()||null,p_phone:phone.trim()||null,p_code:newCode});
       if(err)throw err;
-      setProfileId('');setSpecialty('');setPhone('');await refresh();setNotice('Cuenta vinculada al registro de docentes.');
-    }catch(e){setError(e instanceof Error?e.message:'No se pudo vincular la cuenta docente.');}
+      setIssuedCode(newCode);setIssuedFor(fullName.trim());setFullName('');setSpecialty('');setPhone('');
+      await refresh();setNotice('Docente registrado. Entrega el código generado al profesor.');
+    }catch(e){setError(e instanceof Error?e.message:'No se pudo registrar al docente. Si el código colisionó, vuelve a intentarlo.');}
+    finally{setSaving(false);}
+  }
+
+  async function regenerateTeacherCode(teacher:Teacher) {
+    if(!db)return;setSaving(true);setError('');setNotice('');setIssuedCode('');
+    const newCode=generateAccessCode();
+    try{
+      const {error:err}=await db.rpc('fn_admin_set_access_code',{p_entity_type:'docente',p_entity_id:teacher.id,p_code:newCode});
+      if(err)throw err;
+      setIssuedCode(newCode);setIssuedFor(teacher.full_name);setNotice('Código renovado. El código anterior ya no permite ingresar.');
+    }catch(e){setError(e instanceof Error?e.message:'No se pudo renovar el código.');}
     finally{setSaving(false);}
   }
 
@@ -150,16 +167,16 @@ export const CourseAssignmentsView: React.FC = () => {
     </section>
 
     <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-      <div><h2 className="font-bold text-slate-900">2. Vincular cuentas docentes</h2><p className="text-sm text-slate-500">Solo aparecerán cuentas activas cuyo rol sea Docente.</p></div>
-      {unlinkedProfiles.length===0?<div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">No hay cuentas docentes disponibles para vincular. Primero crea la cuenta del profesor en Supabase Authentication y registra su perfil con rol <strong>docente</strong> en la tabla user_profiles. Después aparecerá aquí.</div>:<>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700 sm:col-span-2">Cuenta docente<select value={profileId} onChange={e=>setProfileId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar cuenta</option>{unlinkedProfiles.map(p=><option key={p.id} value={p.id}>{p.full_name} · {p.email}</option>)}</select></label>
-          <label className="text-sm font-medium text-slate-700">Especialidad<input value={specialty} onChange={e=>setSpecialty(e.target.value)} placeholder="Ej. Matemática" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
-          <label className="text-sm font-medium text-slate-700">Teléfono<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Opcional" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
-        </div>
-        <button type="button" disabled={saving||!profileId} onClick={()=>void linkTeacher()} className="min-h-11 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Vincular docente</button>
-      </>}
-      <div className="divide-y divide-slate-100">{teachers.map(t=><div key={t.id} className="py-3"><p className="text-sm font-semibold text-slate-900">{t.full_name}</p><p className="text-xs text-slate-500">{t.specialty||'Sin especialidad'} · {t.active?'Activo':'Inactivo'}</p></div>)}</div>
+      <div><h2 className="font-bold text-slate-900">2. Registrar docentes y generar códigos</h2><p className="text-sm text-slate-500">El profesor ingresará únicamente con su código personal de 8 dígitos.</p></div>
+      <form onSubmit={createTeacher} className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm font-medium text-slate-700 sm:col-span-2">Nombres y apellidos *<input required value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Nombre completo del docente" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
+        <label className="text-sm font-medium text-slate-700">Especialidad<input value={specialty} onChange={e=>setSpecialty(e.target.value)} placeholder="Ej. Matemática" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
+        <label className="text-sm font-medium text-slate-700">Teléfono<input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Opcional" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
+        <div className="sm:col-span-2"><button type="submit" disabled={saving||!fullName.trim()} className="min-h-11 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Registrar docente y generar código</button></div>
+      </form>
+      {issuedCode&&<div className="rounded-xl border border-[#9CC9E8] bg-[#F0F7FC] p-4"><div className="flex items-center gap-2 text-sm font-bold text-[#003B82]"><KeyRound className="h-4 w-4"/>Código de acceso de {issuedFor}</div><p className="mt-2 text-center font-mono text-3xl font-bold tracking-[0.35em] text-[#003B82]">{issuedCode}</p><p className="mt-2 text-center text-xs text-slate-600">Entrégalo al docente. Por seguridad, no volverá a mostrarse completo.</p></div>}
+      <div className="divide-y divide-slate-100">{teachers.map(t=><div key={t.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-slate-900">{t.full_name}</p><p className="text-xs text-slate-500">{t.specialty||"Sin especialidad"} · {t.active?"Activo":"Inactivo"}</p></div><button type="button" disabled={saving||!t.active} onClick={()=>void regenerateTeacherCode(t)} className="inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5"/>Generar/renovar código</button></div>)}
+      {teachers.length===0&&<p className="py-3 text-sm text-slate-500">Todavía no hay docentes registrados.</p>}</div>
     </section>
 
     <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
