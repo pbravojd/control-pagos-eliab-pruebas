@@ -23,7 +23,10 @@ export type AppView =
   | 'register-payment'
   | 'payments'
   | 'pending'
-  | 'reports'\n  | 'attendance'\n  | 'conduct';
+  | 'reports'
+  | 'attendance'
+  | 'conduct'
+  | 'grades';
 
 export interface Level {
   id: string;
