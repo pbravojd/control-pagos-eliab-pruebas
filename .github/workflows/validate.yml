@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/role-security-guards
+      - integracion-academica-segura
   pull_request:
     branches:
       - main
