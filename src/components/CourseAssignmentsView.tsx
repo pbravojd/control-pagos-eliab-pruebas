@@ -15,7 +15,7 @@ function generateAccessCode(): string {
 }
 
 function displayGradeName(name: string, levelOrder?: number): string {
-  return levelOrder === 3 ? name.replace(/\\bgrado\\b/gi, 'año') : name;
+  return levelOrder === 3 ? name.replace(/\bgrado\b/gi, 'año') : name;
 }
 
 function getLoadErrorMessage(error: unknown, fallback: string): string {
@@ -211,7 +211,7 @@ export const CourseAssignmentsView: React.FC = () => {
       {teachers.filter(t=>t.active).length===0?<p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Primero registra al menos un docente.</p>:<>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-medium text-slate-700">Docente<select value={teacherId} onChange={e=>setTeacherId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{teachers.filter(t=>t.active).map(t=><option key={t.id} value={t.id}>{t.full_name}</option>)}</select></label>
-          <label className="text-sm font-medium text-slate-700">Grado / año<select value={assignmentGrade} onChange={e=>{setAssignmentGrade(e.target.value);setSectionId('');setCourseId('');}} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{grades.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+          <label className="text-sm font-medium text-slate-700">Grado / año<select value={assignmentGrade} onChange={e=>{setAssignmentGrade(e.target.value);setSectionId('');setCourseId('');}} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{grades.map(g=><option key={g.id} value={g.id}>{displayGradeName(g.name,g.level_order)}</option>)}</select></label>
           <label className="text-sm font-medium text-slate-700">Sección<select value={sectionId} onChange={e=>setSectionId(e.target.value)} disabled={!assignmentGrade} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{filteredSections.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
           <label className="text-sm font-medium text-slate-700">Curso<select value={courseId} onChange={e=>setCourseId(e.target.value)} disabled={!assignmentGrade} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{filteredCourses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         </div>
