@@ -159,6 +159,7 @@ export async function fetchAttendanceForDate(
 export async function fetchAttendanceForMonth(
   schoolYearId: string,
   gradeId: string,
+  sectionId: string,
   startDate: string,
   endDate: string
 ): Promise<Array<{ enrollment_id: string; attendance_date: string; status: AttendanceStatus }>> {
@@ -168,6 +169,7 @@ export async function fetchAttendanceForMonth(
     .select('enrollment_id, attendance_date, status')
     .eq('school_year_id', schoolYearId)
     .eq('grade_id', gradeId)
+    .eq('section_id', sectionId)
     .gte('attendance_date', startDate)
     .lte('attendance_date', endDate)
     .order('attendance_date');
