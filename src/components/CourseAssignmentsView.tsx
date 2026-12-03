@@ -6,7 +6,7 @@ type Grade = { id:string; name:string; sort_order:number; level_id:string; level
 type Section = { id:string; grade_id:string; name:string };
 type Course = { id:string; grade_id:string; name:string; active:boolean };
 type Teacher = { id:string; user_id:string|null; full_name:string; specialty:string|null; phone:string|null; active:boolean };
-type Assignment = { id:string; teacher_id:string; school_year_id:string; grade_id:string; section_id:string; course_id:string; active:boolean; teacher_name:string; grade_name:string; section_name:string; course_name:string };
+type Assignment = { id:string; teacher_id:string; school_year_id:string; grade_id:string; section_id:string; course_id:string; active:boolean; teacher_name:string; grade_name:string; course_name:string };
 
 function generateAccessCode(): string {
   const values = new Uint32Array(1);
@@ -88,14 +88,14 @@ export const CourseAssignmentsView: React.FC = () => {
     if(codeError) throw codeError;
     setTeacherCodes(Object.fromEntries((codeRows||[]).map((row:any)=>[row.entity_id,{suffix:row.code_suffix||'••',full:'',loading:false}])));
     const {data:assigned,error:assignmentError} = await db.from('teacher_assignments')
-      .select('id,teacher_id,school_year_id,grade_id,section_id,course_id,active,teachers(full_name),sections(name),courses(name)')
+      .select('id,teacher_id,school_year_id,grade_id,section_id,course_id,active,teachers(full_name),courses(name)')
       .eq('school_year_id',yearRes.data.id).eq('active',true);
     if (assignmentError) throw assignmentError;
     setAssignments((assigned||[]).map((a:any)=>({
       id:a.id,teacher_id:a.teacher_id,school_year_id:a.school_year_id,grade_id:a.grade_id,
       section_id:a.section_id,course_id:a.course_id,active:a.active,
       teacher_name:a.teachers?.full_name||'Docente',grade_name:orderedGrades.find((g:any)=>g.id===a.grade_id)?.name||'',
-      section_name:a.sections?.name||'',course_name:a.courses?.name||''
+      course_name:a.courses?.name||''
     })));
   }
 
@@ -161,7 +161,7 @@ export const CourseAssignmentsView: React.FC = () => {
       const {error:err}=await db.from('teacher_assignments').insert({teacher_id:teacherId,school_year_id:yearId,grade_id:assignmentGrade,section_id:sectionId,course_id:courseId,active:true});
       if(err)throw err;
       setTeacherId('');setSectionId('');setCourseId('');await refresh();setNotice('Asignación docente registrada.');
-    }catch(e){setError(e instanceof Error&&e.message.includes('uq_teacher_assignment_course_active')?'Ese curso ya tiene un docente asignado en esa sección y año escolar.':e instanceof Error?e.message:'No se pudo registrar la asignación.');}
+    }catch(e){setError(e instanceof Error&&e.message.includes('uq_teacher_assignment_course_active')?'Ese curso ya tiene un docente asignado para ese grado y año escolar.':e instanceof Error?e.message:'No se pudo registrar la asignación.');}
     finally{setSaving(false);}
   }
 
