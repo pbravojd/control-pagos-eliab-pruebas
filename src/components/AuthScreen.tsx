@@ -31,6 +31,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
 
     setErrorMsg(null);
     setLoading(true);
+    let codeClaimed = false;
     try {
       if (role === 'administrador') {
         const { error } = await supabase.auth.signInWithPassword({
@@ -79,13 +80,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
         return;
       }
 
+      codeClaimed = true;
       const { error: refreshError } = await supabase.auth.refreshSession();
-      if (refreshError) {
+      if (refreshError) throw refreshError;
+    } catch {
+      if (codeClaimed) {
         await supabase.auth.signOut();
         setErrorMsg('El código fue validado, pero no se pudo completar la sesión. Inténtalo nuevamente.');
+      } else {
+        setErrorMsg('No se pudo conectar con el sistema. Revisa tu conexión e inténtalo nuevamente.');
       }
-    } catch {
-      setErrorMsg('No se pudo conectar con el sistema. Revisa tu conexión e inténtalo nuevamente.');
     } finally {
       setLoading(false);
     }
