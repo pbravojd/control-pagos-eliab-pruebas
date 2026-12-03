@@ -277,7 +277,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
           const numeric = courseEvals.map((ev) => studentGrades.find((g:any) => g.evaluation_id === ev.id)).filter(Boolean).map((g:any) => Number(g.score));
           const average = numeric.length === courseEvals.length && numeric.length ? (numeric.reduce((a,b) => a+b,0)/numeric.length).toFixed(2) : 'Pendiente';
           const courseName = courseNames.get(courseId) || assignments.find((a) => a.course_id === courseId)?.course_name || 'Curso';
-          rows.push([student.grade_name,student.section_name,student.student_name,courseName,details.join('\n'),average]);
+          rows.push([student.grade_name,student.student_name,courseName,details.join('\n'),average]);
         }
       }
       autoTable(doc,{startY:27,head:[['Grado','Alumno','Curso','Calificaciones','Promedio']],body:rows,styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[0,59,130]},columnStyles:{3:{cellWidth:105}}});
