@@ -306,7 +306,7 @@ export default function App() {
   }
 
   // If Supabase is configured, require sign-in before showing protected data
-  if (supabaseReady && !session) {
+  if (supabaseReady && (!session || (session.user.is_anonymous && userRole === null))) {
     return (
       <>
         <AuthScreen onOpenGuide={() => setGuideOpen(true)} />
