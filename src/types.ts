@@ -82,6 +82,8 @@ export interface StudentSummary {
   full_name: string;
   birth_date: string | null;
   active: boolean;
+  pension_discount_type?: 'none' | 'half' | 'full' | 'special';
+  pension_custom_amount?: number | null;
   created_at: string;
 }
 
