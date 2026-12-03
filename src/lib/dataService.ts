@@ -1064,7 +1064,9 @@ export async function createStudent(input: CreateStudentInput): Promise<Student>
       school_year_id: enrollment?.school_year_id ?? null,
       parent_name: input.parent_name?.trim() || null,
       parent_phone: input.parent_phone?.trim() || null,
-      monthly_fee: Number(input.monthly_fee) || 0,\n      pension_discount_type: input.pension_discount_type ?? 'none',\n      pension_custom_amount: input.pension_custom_amount ?? null,
+      monthly_fee: Number(input.monthly_fee) || 0,
+      pension_discount_type: input.pension_discount_type ?? 'none',
+      pension_custom_amount: input.pension_custom_amount ?? null,
     };
     savePreviewStudents([...current, created]);
     const newObligations = createPreviewObligationsForStudent(created, created.monthly_fee);
@@ -1211,7 +1213,11 @@ export async function updateStudent(
         updates.parent_phone !== undefined
           ? updates.parent_phone.trim() || null
           : existing.parent_phone,
-      monthly_fee: updates.monthly_fee !== undefined ? Number(updates.monthly_fee) || 0 : existing.monthly_fee,\n      pension_discount_type: updates.pension_discount_type ?? existing.pension_discount_type ?? 'none',\n      pension_custom_amount: updates.pension_discount_type === 'special'\n        ? Number(updates.pension_custom_amount ?? existing.pension_custom_amount ?? 0)\n        : updates.pension_discount_type !== undefined ? null : existing.pension_custom_amount ?? null,
+      monthly_fee: updates.monthly_fee !== undefined ? Number(updates.monthly_fee) || 0 : existing.monthly_fee,
+      pension_discount_type: updates.pension_discount_type ?? existing.pension_discount_type ?? 'none',
+      pension_custom_amount: updates.pension_discount_type === 'special'
+        ? Number(updates.pension_custom_amount ?? existing.pension_custom_amount ?? 0)
+        : updates.pension_discount_type !== undefined ? null : existing.pension_custom_amount ?? null,
     };
     current[index] = updated;
     savePreviewStudents(current);
@@ -1245,7 +1251,11 @@ export async function updateStudent(
   if (updates.birth_date !== undefined) {
     studentPayload.birth_date = updates.birth_date.trim() || null;
   }
-  if (updates.active !== undefined) studentPayload.active = updates.active;\n  if (updates.pension_discount_type !== undefined) {\n    studentPayload.pension_discount_type = updates.pension_discount_type;\n    studentPayload.pension_custom_amount = updates.pension_discount_type === 'special' ? updates.pension_custom_amount ?? null : null;\n  }
+  if (updates.active !== undefined) studentPayload.active = updates.active;
+  if (updates.pension_discount_type !== undefined) {
+    studentPayload.pension_discount_type = updates.pension_discount_type;
+    studentPayload.pension_custom_amount = updates.pension_discount_type === 'special' ? updates.pension_custom_amount ?? null : null;
+  }
 
   if (Object.keys(studentPayload).length > 0) {
     const { error: updateError } = await supabase
