@@ -292,25 +292,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </select>
             </div>
 
-            {gradeSections.length > 0 && (
-              <div>
-                <label htmlFor="student-section" className="block text-sm font-semibold text-slate-800">
-                  Sección
-                </label>
-                <select
-                  id="student-section"
-                  value={effectiveSectionId}
-                  onChange={(e) => setSectionId(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 focus:border-[#0093B2] focus:outline-none focus:ring-2 focus:ring-[#0093B2]/20 min-h-[48px]"
-                >
-                  {gradeSections.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      Sección {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+
 
             <div>
               <label htmlFor="student-dni" className="block text-sm font-semibold text-slate-800">
@@ -498,12 +480,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
                           <span>{grade?.name ?? 'Sin matrícula'}</span>
-                          {section && (
-                            <>
-                              <span aria-hidden="true"> · </span>
-                              <span>Sección {section.name}</span>
-                            </>
-                          )}
                           {student.dni && (
                             <>
                               <span aria-hidden="true"> · </span>
