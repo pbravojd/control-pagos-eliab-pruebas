@@ -126,6 +126,48 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return base.sort((a, b) => b - a);
   }, [current.year, payments]);
 
+  if (userRole === 'padre_de_familia') {
+    return (
+      <div className="mx-auto max-w-3xl space-y-6">
+        <header className="rounded-2xl bg-gradient-to-br from-[#003B82] to-[#007A94] p-6 text-white shadow-sm sm:p-8">
+          <p className="text-sm font-medium text-sky-100">Portal de familias · I.E.P. ELIAB</p>
+          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Bienvenido(a)</h1>
+          <p className="mt-2 max-w-xl text-sm text-sky-50">
+            Consulta de manera sencilla los pagos de tus hijos. Selecciona “Ver pagos” para revisar el historial completo.
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('payments')}
+            className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-[#003B82] hover:bg-sky-50"
+          >
+            Ver pagos
+          </button>
+        </header>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-bold text-slate-900">Hijos vinculados a tu cuenta</h2>
+          {activeStudents.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-600">No hay estudiantes vinculados a esta cuenta. Comunícate con el colegio.</p>
+          ) : (
+            <div className="mt-3 divide-y divide-slate-100">
+              {activeStudents.map((student) => {
+                const grade = gradeMap.get(student.grade_id);
+                const section = student.current_enrollment?.sections?.name;
+                return (
+                  <div key={student.id} className="py-3">
+                    <p className="font-semibold text-slate-900">{student.full_name}</p>
+                    <p className="mt-0.5 text-sm text-slate-500">
+                      {[grade?.name, section ? `Sección ${section}` : null].filter(Boolean).join(' · ') || 'Datos académicos disponibles en el colegio'}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       {/* Header + Period filter */}

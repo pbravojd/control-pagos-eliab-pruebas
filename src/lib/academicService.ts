@@ -77,6 +77,32 @@ export async function fetchAcademicBimesters(
   return (data ?? []) as AcademicBimester[];
 }
 
+export interface AcademicGrade {
+  id: string;
+  name: string;
+  sort_order: number;
+  level_order: number;
+}
+
+export async function fetchAcademicGrades(): Promise<AcademicGrade[]> {
+  const client = requireSupabase();
+  const [gradesResult, levelsResult] = await Promise.all([
+    client.from('grades').select('id, name, sort_order, level_id'),
+    client.from('levels').select('id, sort_order'),
+  ]);
+  if (gradesResult.error) throw new Error(`No se pudieron cargar los grados: ${gradesResult.error.message}`);
+  if (levelsResult.error) throw new Error(`No se pudieron cargar los niveles: ${levelsResult.error.message}`);
+  const levelOrder = new Map((levelsResult.data ?? []).map((level: any) => [level.id, Number(level.sort_order) || 0]));
+  return (gradesResult.data ?? [])
+    .map((grade: any) => ({
+      id: grade.id,
+      name: grade.name,
+      sort_order: Number(grade.sort_order) || 0,
+      level_order: levelOrder.get(grade.level_id) || 0,
+    }))
+    .sort((a, b) => a.level_order - b.level_order || a.sort_order - b.sort_order || a.name.localeCompare(b.name, 'es'));
+}
+
 export async function fetchAttendanceRoster(
   schoolYearId: string
 ): Promise<AttendanceRosterStudent[]> {
@@ -127,6 +153,59 @@ export async function fetchAttendanceForDate(
 
   if (error) throw new Error(`No se pudo cargar la asistencia: ${error.message}`);
   return (data ?? []) as AttendanceRecord[];
+}
+
+
+export async function fetchAttendanceForMonth(
+  schoolYearId: string,
+  gradeId: string,
+  sectionId: string,
+  startDate: string,
+  endDate: string
+): Promise<Array<{ enrollment_id: string; attendance_date: string; status: AttendanceStatus }>> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('attendances')
+    .select('enrollment_id, attendance_date, status')
+    .eq('school_year_id', schoolYearId)
+    .eq('grade_id', gradeId)
+    .eq('section_id', sectionId)
+    .gte('attendance_date', startDate)
+    .lte('attendance_date', endDate)
+    .order('attendance_date');
+  if (error) throw new Error(`No se pudo generar el reporte mensual: ${error.message}`);
+  return (data ?? []) as Array<{ enrollment_id: string; attendance_date: string; status: AttendanceStatus }>;
+}
+
+export async function fetchAttendanceMonthClosure(
+  schoolYearId: string,
+  month: number
+): Promise<boolean> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('attendance_month_closures')
+    .select('is_closed')
+    .eq('school_year_id', schoolYearId)
+    .eq('month', month)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo consultar el cierre mensual: ${error.message}`);
+  return data?.is_closed === true;
+}
+
+export async function setAttendanceMonthStatus(input: {
+  schoolYearId: string;
+  month: number;
+  action: 'close' | 'reopen';
+  reason: string;
+}): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.rpc('fn_set_attendance_month_status', {
+    p_school_year_id: input.schoolYearId,
+    p_month: input.month,
+    p_action: input.action,
+    p_reason: input.reason,
+  });
+  if (error) throw new Error(`No se pudo actualizar el cierre mensual: ${error.message}`);
 }
 
 export async function saveAttendanceRecord(input: {

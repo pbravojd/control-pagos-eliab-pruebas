@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import {
   fetchActiveSchoolYear,
   fetchAcademicBimesters,
   fetchAttendanceForDate,
+  fetchAttendanceForMonth,
+  fetchAttendanceMonthClosure,
+  setAttendanceMonthStatus,
   fetchAttendanceRoster,
   saveAttendanceRecord,
   type AcademicBimester,
@@ -26,15 +31,16 @@ function peruToday(): string {
   }).format(new Date());
 }
 
-export const AttendanceView: React.FC = () => {
+export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
   const [bimesterId, setBimesterId] = useState('');
+  const [schoolYearId, setSchoolYearId] = useState('');
+  const [monthClosed, setMonthClosed] = useState(false);
   const [attendanceDate, setAttendanceDate] = useState(peruToday());
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus | ''>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [gradeFilter, setGradeFilter] = useState('all');
-  const [sectionFilter, setSectionFilter] = useState('all');
+  const [classroomFilter, setClassroomFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +63,7 @@ export const AttendanceView: React.FC = () => {
           fetchAttendanceRoster(year.id),
         ]);
         if (!active) return;
+        setSchoolYearId(year.id);
         setBimesters(periods);
         setRoster(students);
         if (periods.length === 0) {
@@ -111,25 +118,42 @@ export const AttendanceView: React.FC = () => {
     return () => { active = false; };
   }, [bimesterId, attendanceDate, dateIsInBimester]);
 
-  const grades = useMemo(
-    () => Array.from(new Map(roster.map((item) => [item.grade_id, item.grade_name])).entries())
-      .sort((a, b) => a[1].localeCompare(b[1], 'es')),
-    [roster]
-  );
-  const sections = useMemo(
-    () => Array.from(new Map(
-      roster
-        .filter((item) => gradeFilter === 'all' || item.grade_id === gradeFilter)
-        .map((item) => [item.section_id, item.section_name])
-    ).entries()).sort((a, b) => a[1].localeCompare(b[1], 'es')),
-    [roster, gradeFilter]
-  );
+
+  useEffect(() => {
+    let active = true;
+    async function loadMonthStatus() {
+      if (!schoolYearId || !attendanceDate) return;
+      setMonthClosed(false);
+      try {
+        const closed = await fetchAttendanceMonthClosure(schoolYearId, Number(attendanceDate.slice(5, 7)));
+        if (active) setMonthClosed(closed);
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : 'No se pudo consultar el cierre mensual.');
+      }
+    }
+    void loadMonthStatus();
+    return () => { active = false; };
+  }, [schoolYearId, attendanceDate]);
+
+  const classrooms = useMemo(() => {
+    const unique = new Map<string, { id: string; grade_id: string; section_id: string; label: string; grade_name: string; section_name: string }>();
+    roster.forEach((student) => {
+      const id = `${student.grade_id}:${student.section_id}`;
+      if (!unique.has(id)) unique.set(id, {
+        id, grade_id: student.grade_id, section_id: student.section_id,
+        label: `${student.grade_name} · ${student.section_name}`,
+        grade_name: student.grade_name, section_name: student.section_name,
+      });
+    });
+    return Array.from(unique.values()).sort((a, b) =>
+      a.grade_name.localeCompare(b.grade_name, 'es') || a.section_name.localeCompare(b.section_name, 'es')
+    );
+  }, [roster]);
+  const selectedClassroom = classrooms.find((item) => item.id === classroomFilter) ?? null;
   const visibleRoster = useMemo(
-    () => roster.filter((item) =>
-      (gradeFilter === 'all' || item.grade_id === gradeFilter) &&
-      (sectionFilter === 'all' || item.section_id === sectionFilter)
-    ).sort((a, b) => a.student_name.localeCompare(b.student_name, 'es')),
-    [roster, gradeFilter, sectionFilter]
+    () => roster.filter((item) => classroomFilter === 'all' || `${item.grade_id}:${item.section_id}` === classroomFilter)
+      .sort((a, b) => a.student_name.localeCompare(b.student_name, 'es')),
+    [roster, classroomFilter]
   );
 
   const counts = useMemo(() => ({
@@ -140,13 +164,81 @@ export const AttendanceView: React.FC = () => {
     unmarked: visibleRoster.filter((item) => !statuses[item.enrollment_id]).length,
   }), [visibleRoster, statuses]);
 
+  async function downloadMonthlyReport() {
+    if (!schoolYearId || !selectedClassroom || visibleRoster.length === 0) return;
+    setSaving(true); setError(null); setNotice(null);
+    try {
+      const month = Number(attendanceDate.slice(5, 7));
+      const year = Number(attendanceDate.slice(0, 4));
+      const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+      const lastDay = new Date(year, month, 0).getDate();
+      const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      const records = await fetchAttendanceForMonth(schoolYearId, selectedClassroom.grade_id, selectedClassroom.section_id, startDate, endDate);
+      const rows = visibleRoster.map((student, index) => {
+        const mine = records.filter((record) => record.enrollment_id === student.enrollment_id);
+        const present = mine.filter((record) => record.status === 'presente').length;
+        const late = mine.filter((record) => record.status === 'tardanza').length;
+        const absent = mine.filter((record) => record.status === 'falta').length;
+        const justified = mine.filter((record) => record.status === 'falta_justificada').length;
+        return [String(index + 1), student.student_name, String(present), String(late), String(absent), String(justified), String(mine.length)];
+      });
+      const classroomName = selectedClassroom.label;
+      const doc = new jsPDF({ orientation: 'landscape' });
+      doc.setFontSize(15);
+      doc.text('I.E.P. ELIAB - REPORTE MENSUAL DE ASISTENCIA', 14, 16);
+      doc.setFontSize(10);
+      doc.text(`Salón: ${classroomName} · Mes: ${String(month).padStart(2, '0')}/${year}`, 14, 23);
+      doc.text(`Alumnos: ${visibleRoster.length} · Registros: ${records.length}`, 14, 30);
+      autoTable(doc, { startY: 36, head: [['N°', 'Alumno', 'Presente', 'Tardanza', 'Falta', 'Justificada', 'Días registrados']], body: rows, styles: { fontSize: 8, cellPadding: 2 }, headStyles: { fillColor: [0, 59, 130] } });
+      doc.save(`Asistencia_Mensual_${classroomName.replace(/[^a-z0-9]+/gi, '_')}_${year}_${String(month).padStart(2, '0')}.pdf`);
+      setNotice('Reporte mensual PDF generado.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo generar el reporte mensual.');
+    } finally { setSaving(false); }
+  }
+
+  async function handleMonthStatus(action: 'close' | 'reopen') {
+    if (!isAdmin || !schoolYearId) return;
+    const month = Number(attendanceDate.slice(5, 7));
+    const monthLabel = new Intl.DateTimeFormat('es-PE', { month: 'long' }).format(new Date(Number(attendanceDate.slice(0,4)), month - 1, 1));
+    const reason = window.prompt(`Indica el motivo para ${action === 'close' ? 'cerrar' : 'reabrir'} ${monthLabel}:`);
+    if (!reason?.trim()) return;
+    if (!window.confirm(`¿Confirmas ${action === 'close' ? 'cerrar' : 'reabrir'} el mes de ${monthLabel}?`)) return;
+    setSaving(true); setError(null); setNotice(null);
+    try {
+      await setAttendanceMonthStatus({ schoolYearId, month, action, reason: reason.trim() });
+      setMonthClosed(action === 'close');
+      setNotice(action === 'close' ? 'Mes cerrado. No se podrán registrar ni modificar asistencias.' : 'Mes reabierto. Se permite nuevamente registrar y modificar asistencias.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar el cierre mensual.');
+    } finally { setSaving(false); }
+  }
+
+  function downloadDailyReport() {
+    if (!selectedBimester || !dateIsInBimester || visibleRoster.length === 0) return;
+    const doc = new jsPDF();
+    doc.setFontSize(15);
+    doc.text('I.E.P. ELIAB - REPORTE DE ASISTENCIA', 14, 16);
+    doc.setFontSize(10);
+    doc.text('Periodo: ' + selectedBimester.name + ' · Fecha: ' + attendanceDate, 14, 23);
+    doc.text('Presentes: ' + counts.present + ' · Tardanzas: ' + counts.late + ' · Faltas: ' + counts.absent + ' · Justificadas: ' + counts.justified + ' · Sin registrar: ' + counts.unmarked, 14, 30);
+    const rows = visibleRoster.map((student, index) => [
+      String(index + 1), student.student_name, `${student.grade_name} · ${student.section_name}`,
+      STATUS_OPTIONS.find((option) => option.value === statuses[student.enrollment_id])?.label ?? 'Sin registrar',
+      notes[student.enrollment_id] ?? '',
+    ]);
+    autoTable(doc, { startY: 36, head: [['N°', 'Alumno', 'Grado', 'Estado', 'Observación']], body: rows, styles: { fontSize: 8, cellPadding: 2 }, headStyles: { fillColor: [0, 59, 130] } });
+    doc.save('Asistencia_' + attendanceDate + '.pdf');
+  }
   async function handleSave() {
-    if (!selectedBimester || !dateIsInBimester || selectedBimester.is_closed) return;
-    const selected = visibleRoster.filter((item) => statuses[item.enrollment_id]);
-    if (selected.length === 0) {
-      setNotice('Selecciona al menos un estado de asistencia.');
+    if (!selectedBimester || !dateIsInBimester || selectedBimester.is_closed || monthClosed) return;
+    const unmarkedStudents = visibleRoster.filter((item) => !statuses[item.enrollment_id]);
+    if (unmarkedStudents.length > 0) {
+      setError(`Falta asignar el estado de asistencia a ${unmarkedStudents.length} alumno(s). No se guardó ningún registro.`);
+      setNotice(null);
       return;
     }
+    const selected = visibleRoster;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -186,7 +278,7 @@ export const AttendanceView: React.FC = () => {
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>
       )}
 
-      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
         <label className="text-sm font-medium text-slate-700">
           Bimestre
           <select value={bimesterId} onChange={(event) => {
@@ -205,23 +297,33 @@ export const AttendanceView: React.FC = () => {
             className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" />
         </label>
         <label className="text-sm font-medium text-slate-700">
-          Grado
-          <select value={gradeFilter} onChange={(event) => { setGradeFilter(event.target.value); setSectionFilter('all'); }}
+          Salón
+          <select value={classroomFilter} onChange={(event) => setClassroomFilter(event.target.value)}
             className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            <option value="all">Todos los grados</option>
-            {grades.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
-        <label className="text-sm font-medium text-slate-700">
-          Sección
-          <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            <option value="all">Todas las secciones</option>
-            {sections.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            <option value="all">Todos los salones</option>
+            {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.label}</option>)}
           </select>
         </label>
       </section>
 
+
+      {monthClosed && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Este mes está cerrado por administración. No se permite registrar ni modificar asistencias.
+        </div>
+      )}
+      {isAdmin && schoolYearId && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Cierre mensual de asistencia</p>
+            <p className="text-xs text-slate-500">El cierre bloquea nuevos registros y modificaciones sin alterar los datos guardados.</p>
+          </div>
+          <button type="button" disabled={saving} onClick={() => void handleMonthStatus(monthClosed ? 'reopen' : 'close')}
+            className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">
+            {monthClosed ? 'Reabrir mes' : 'Cerrar mes'}
+          </button>
+        </div>
+      )}
       {selectedBimester?.is_closed && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Este bimestre está cerrado. La asistencia solo puede consultarse.
@@ -254,17 +356,29 @@ export const AttendanceView: React.FC = () => {
             <h2 className="font-bold text-slate-900">Lista de alumnos</h2>
             <p className="text-xs text-slate-500">{visibleRoster.length} alumno(s) en la selección</p>
           </div>
-          <button type="button" onClick={handleSave}
-            disabled={saving || !dateIsInBimester || !!selectedBimester?.is_closed || counts.unmarked === visibleRoster.length}
-            className="min-h-11 rounded-xl bg-[#003B82] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#002D66] disabled:cursor-not-allowed disabled:opacity-50">
-            {saving ? 'Guardando...' : 'Guardar asistencia'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={downloadDailyReport}
+              disabled={!dateIsInBimester || visibleRoster.length === 0}
+              className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+              PDF diario
+            </button>
+            <button type="button" onClick={() => void downloadMonthlyReport()}
+              disabled={saving || !selectedClassroom || visibleRoster.length === 0}
+              className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+              PDF mensual por salón
+            </button>
+            <button type="button" onClick={handleSave}
+              disabled={saving || !dateIsInBimester || !!selectedBimester?.is_closed || monthClosed || counts.unmarked > 0 || visibleRoster.length === 0}
+              className="min-h-11 rounded-xl bg-[#003B82] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#002D66] disabled:cursor-not-allowed disabled:opacity-50">
+              {saving ? 'Guardando...' : 'Guardar asistencia'}
+            </button>
+          </div>
         </div>
 
         {visibleRoster.length === 0 ? (
           <div className="px-5 py-10 text-center">
             <p className="font-semibold text-slate-800">No hay alumnos disponibles</p>
-            <p className="mt-1 text-sm text-slate-500">Verifica las matrículas activas o las asignaciones de sección del docente.</p>
+            <p className="mt-1 text-sm text-slate-500">Verifica las matrículas activas o las asignaciones de cursos del docente.</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -279,7 +393,7 @@ export const AttendanceView: React.FC = () => {
                 </div>
                 <div className="flex flex-col gap-2">
                   <select value={statuses[student.enrollment_id] ?? ''}
-                    disabled={!!selectedBimester?.is_closed || !dateIsInBimester}
+                    disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
                     onChange={(event) => setStatuses((prev) => ({
                       ...prev,
                       [student.enrollment_id]: event.target.value as AttendanceStatus | '',
@@ -289,7 +403,7 @@ export const AttendanceView: React.FC = () => {
                     {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                   <input value={notes[student.enrollment_id] ?? ''}
-                    disabled={!!selectedBimester?.is_closed || !dateIsInBimester}
+                    disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
                     onChange={(event) => setNotes((prev) => ({ ...prev, [student.enrollment_id]: event.target.value }))}
                     placeholder="Observación (opcional)"
                     className="min-h-9 w-full rounded-lg border border-slate-200 px-3 text-xs" />

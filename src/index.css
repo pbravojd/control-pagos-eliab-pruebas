@@ -33,3 +33,70 @@
     display: none !important;
   }
 }
+
+
+/* Turquoise institutional palette: visual-only overrides, no layout or behavior changes. */
+@layer utilities {
+  [class*="bg-[#003B82]"] {
+    background-color: #0f766e !important;
+  }
+
+  [class*="hover:bg-[#002D66]"]:hover {
+    background-color: #115e59 !important;
+  }
+
+  [class*="text-[#003B82]"] {
+    color: #0f766e !important;
+  }
+
+  [class*="text-[#007A94]"] {
+    color: #0d9488 !important;
+  }
+
+  [class*="text-[#0093B2]"] {
+    color: #0faaa0 !important;
+  }
+
+  [class*="border-[#003B82]"] {
+    border-color: #0f766e !important;
+  }
+
+  [class*="border-[#0093B2]"] {
+    border-color: #14b8a6 !important;
+  }
+
+  [class*="ring-[#003B82]"] {
+    --tw-ring-color: #0f766e !important;
+  }
+
+  [class*="bg-[#E6F6FA]"] {
+    background-color: #ccfbf1 !important;
+  }
+
+  [class*="hover:bg-[#D4EFF7]"]:hover {
+    background-color: #99f6e4 !important;
+  }
+
+  [class*="bg-[#EAF3FC]"],
+  [class*="bg-[#EAF1FA]"] {
+    background-color: #e6fffb !important;
+  }
+
+  [class*="text-[#7DD3FC]"] {
+    color: #99f6e4 !important;
+  }
+
+  [class*="from-[#003B82]"] {
+    --tw-gradient-from: #0f766e var(--tw-gradient-from-position) !important;
+    --tw-gradient-to: rgb(15 118 110 / 0) var(--tw-gradient-to-position) !important;
+  }
+
+  [class*="to-[#003B82]"] {
+    --tw-gradient-to: #0f766e var(--tw-gradient-to-position) !important;
+  }
+
+  [class*="via-[#0093B2]"] {
+    --tw-gradient-via: #14b8a6 var(--tw-gradient-via-position) !important;
+    --tw-gradient-to: rgb(20 184 166 / 0) var(--tw-gradient-to-position) !important;
+  }
+}

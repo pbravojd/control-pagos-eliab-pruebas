@@ -10,7 +10,6 @@ interface AuthScreenProps {
 
 type LoginRole = 'administrador' | 'docente' | 'padre_de_familia';
 
-const CODE_LENGTH = 8;
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
   const [role, setRole] = useState<LoginRole>('administrador');
@@ -20,6 +19,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const codeLength = role === 'padre_de_familia' ? 6 : 8;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,6 +31,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
 
     setErrorMsg(null);
     setLoading(true);
+    let codeClaimed = false;
     try {
       if (role === 'administrador') {
         const { error } = await supabase.auth.signInWithPassword({
@@ -47,19 +48,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
         return;
       }
 
-      if (!/^\d{8}$/.test(code)) {
-        setErrorMsg('Ingresa el código completo de 8 dígitos.');
+      if (code.length !== codeLength) {
+        setErrorMsg(`Ingresa el código completo de ${codeLength} dígitos.`);
         return;
       }
 
-      const { error: anonymousError } = await supabase.auth.signInAnonymously();
-      if (anonymousError) {
-        setErrorMsg(
-          anonymousError.message.toLowerCase().includes('anonymous')
-            ? 'El acceso por código aún no está habilitado en la configuración de Supabase.'
-            : 'No se pudo iniciar el acceso por código. Inténtalo nuevamente.'
-        );
-        return;
+      const { data: currentSessionData, error: currentSessionError } = await supabase.auth.getSession();
+      if (currentSessionError) throw currentSessionError;
+
+      if (!currentSessionData.session?.user.is_anonymous) {
+        const { error: anonymousError } = await supabase.auth.signInAnonymously();
+        if (anonymousError) {
+          setErrorMsg(
+            anonymousError.message.toLowerCase().includes('anonymous')
+              ? 'El acceso por código aún no está habilitado en la configuración de Supabase.'
+              : 'No se pudo iniciar el acceso por código. Inténtalo nuevamente.'
+          );
+          return;
+        }
       }
 
       const { data, error } = await supabase.rpc('fn_claim_access_code', {
@@ -69,19 +75,21 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
 
       const claimResult = data as { ok?: boolean; message?: string } | null;
       if (error || !claimResult?.ok) {
-        await supabase.auth.signOut();
+        // Keep the same anonymous session so the database's per-session attempt limit cannot be reset.
         setErrorMsg(claimResult?.message || 'No se pudo validar el código. Inténtalo nuevamente.');
         return;
       }
 
+      codeClaimed = true;
       const { error: refreshError } = await supabase.auth.refreshSession();
-      if (refreshError) {
+      if (refreshError) throw refreshError;
+    } catch {
+      if (codeClaimed) {
         await supabase.auth.signOut();
         setErrorMsg('El código fue validado, pero no se pudo completar la sesión. Inténtalo nuevamente.');
+      } else {
+        setErrorMsg('No se pudo conectar con el sistema. Revisa tu conexión e inténtalo nuevamente.');
       }
-    } catch {
-      await supabase.auth.signOut();
-      setErrorMsg('No se pudo conectar con el sistema. Revisa tu conexión e inténtalo nuevamente.');
     } finally {
       setLoading(false);
     }
@@ -117,7 +125,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
                 <button
                   key={option.value}
                   type="button"
-                  onClick={() => { setRole(option.value); setErrorMsg(null); }}
+                  onClick={() => { setRole(option.value); setCode(''); setErrorMsg(null); }}
                   aria-pressed={selected}
                   className={`flex min-h-[88px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3 text-center transition-colors ${
                     selected
@@ -193,14 +201,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
                     id="access-code"
                     type="password"
                     inputMode="numeric"
-                    pattern="[0-9]{8}"
-                    maxLength={CODE_LENGTH}
-                    minLength={CODE_LENGTH}
+                    pattern={`[0-9]{${codeLength}}`}
+                    maxLength={codeLength}
+                    minLength={codeLength}
                     required
                     autoComplete="one-time-code"
                     value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
-                    placeholder="Ingresa tu código de 8 dígitos"
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, codeLength))}
+                    placeholder={`Ingresa tu código de ${codeLength} dígitos`}
                     className="min-h-[52px] w-full rounded-xl border border-slate-300 bg-white py-3 pl-11 pr-4 text-center text-xl font-bold tracking-[0.35em] text-slate-900 placeholder:tracking-normal placeholder:text-sm placeholder:font-normal focus:border-[#0093B2] focus:outline-none focus:ring-2 focus:ring-[#0093B2]/20"
                   />
                 </div>
@@ -218,7 +226,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
 
             <button
               type="submit"
-              disabled={loading || (role !== 'administrador' && code.length !== CODE_LENGTH)}
+              disabled={loading || (role !== 'administrador' && code.length !== codeLength)}
               className="min-h-[50px] w-full rounded-xl bg-[#003B82] px-5 py-3.5 text-base font-semibold text-white transition-colors hover:bg-[#002D66] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? 'Verificando acceso...' : 'Ingresar'}
