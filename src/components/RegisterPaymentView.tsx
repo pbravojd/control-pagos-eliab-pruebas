@@ -451,12 +451,6 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                         <div className="min-w-0">
                           <p className="truncate text-sm font-bold">{student.full_name}</p>
                           <p className="mt-0.5 text-xs text-slate-500">
-                            {student.current_enrollment?.sections && (
-                              <>
-                                <span>Sección {student.current_enrollment.sections.name}</span>
-                                <span aria-hidden="true"> · </span>
-                              </>
-                            )}
                             <span
                               className={
                                 studentPending > 0
@@ -499,9 +493,6 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                   <h3 className="text-xl font-bold text-slate-900">{selectedStudent.full_name}</h3>
                   <p className="text-sm text-slate-600">
                     {selectedGrade?.name}
-                    {selectedStudent.current_enrollment?.sections
-                      ? ` · Sección ${selectedStudent.current_enrollment.sections.name}`
-                      : ''}
                   </p>
                 </div>
                 {selectedObligation && (
