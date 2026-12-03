@@ -6,6 +6,7 @@ import {
   fetchAcademicBimesters,
   fetchAttendanceForDate,
   fetchAttendanceRoster,
+  fetchAcademicGrades,
   saveAttendanceRecord,
   type AcademicBimester,
   type AttendanceRosterStudent,
@@ -31,12 +32,12 @@ function peruToday(): string {
 export const AttendanceView: React.FC = () => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
+  const [academicGrades, setAcademicGrades] = useState<Array<{id:string;name:string;sort_order:number;level_order:number}>>([]);
   const [bimesterId, setBimesterId] = useState('');
   const [attendanceDate, setAttendanceDate] = useState(peruToday());
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus | ''>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [gradeFilter, setGradeFilter] = useState('all');
-  const [sectionFilter, setSectionFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,13 +55,15 @@ export const AttendanceView: React.FC = () => {
       setError(null);
       try {
         const year = await fetchActiveSchoolYear();
-        const [periods, students] = await Promise.all([
+        const [periods, students, gradeCatalog] = await Promise.all([
           fetchAcademicBimesters(year.id),
           fetchAttendanceRoster(year.id),
+          fetchAcademicGrades(),
         ]);
         if (!active) return;
         setBimesters(periods);
         setRoster(students);
+        setAcademicGrades(gradeCatalog.filter((grade) => students.some((student) => student.grade_id === grade.id)));
         if (periods.length === 0) {
           setError('El año escolar activo todavía no tiene bimestres configurados.');
           return;
@@ -113,25 +116,11 @@ export const AttendanceView: React.FC = () => {
     return () => { active = false; };
   }, [bimesterId, attendanceDate, dateIsInBimester]);
 
-  const grades = useMemo(
-    () => Array.from(new Map(roster.map((item) => [item.grade_id, item.grade_name])).entries())
-      .sort((a, b) => a[1].localeCompare(b[1], 'es')),
-    [roster]
-  );
-  const sections = useMemo(
-    () => Array.from(new Map(
-      roster
-        .filter((item) => gradeFilter === 'all' || item.grade_id === gradeFilter)
-        .map((item) => [item.section_id, item.section_name])
-    ).entries()).sort((a, b) => a[1].localeCompare(b[1], 'es')),
-    [roster, gradeFilter]
-  );
+  const grades = academicGrades;
   const visibleRoster = useMemo(
-    () => roster.filter((item) =>
-      (gradeFilter === 'all' || item.grade_id === gradeFilter) &&
-      (sectionFilter === 'all' || item.section_id === sectionFilter)
-    ).sort((a, b) => a.student_name.localeCompare(b.student_name, 'es')),
-    [roster, gradeFilter, sectionFilter]
+    () => roster.filter((item) => gradeFilter === 'all' || item.grade_id === gradeFilter)
+      .sort((a, b) => a.student_name.localeCompare(b.student_name, 'es')),
+    [roster, gradeFilter]
   );
 
   const counts = useMemo(() => ({
@@ -151,11 +140,11 @@ export const AttendanceView: React.FC = () => {
     doc.text('Periodo: ' + selectedBimester.name + ' · Fecha: ' + attendanceDate, 14, 23);
     doc.text('Presentes: ' + counts.present + ' · Tardanzas: ' + counts.late + ' · Faltas: ' + counts.absent + ' · Justificadas: ' + counts.justified + ' · Sin registrar: ' + counts.unmarked, 14, 30);
     const rows = visibleRoster.map((student, index) => [
-      String(index + 1), student.student_name, student.grade_name, student.section_name,
+      String(index + 1), student.student_name, student.grade_name,
       STATUS_OPTIONS.find((option) => option.value === statuses[student.enrollment_id])?.label ?? 'Sin registrar',
       notes[student.enrollment_id] ?? '',
     ]);
-    autoTable(doc, { startY: 36, head: [['N°', 'Alumno', 'Grado', 'Sección', 'Estado', 'Observación']], body: rows, styles: { fontSize: 8, cellPadding: 2 }, headStyles: { fillColor: [0, 59, 130] } });
+    autoTable(doc, { startY: 36, head: [['N°', 'Alumno', 'Grado', 'Estado', 'Observación']], body: rows, styles: { fontSize: 8, cellPadding: 2 }, headStyles: { fillColor: [0, 59, 130] } });
     doc.save('Asistencia_' + attendanceDate + '.pdf');
   }
   async function handleSave() {
@@ -204,7 +193,7 @@ export const AttendanceView: React.FC = () => {
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>
       )}
 
-      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
         <label className="text-sm font-medium text-slate-700">
           Bimestre
           <select value={bimesterId} onChange={(event) => {
@@ -224,18 +213,10 @@ export const AttendanceView: React.FC = () => {
         </label>
         <label className="text-sm font-medium text-slate-700">
           Grado
-          <select value={gradeFilter} onChange={(event) => { setGradeFilter(event.target.value); setSectionFilter('all'); }}
+          <select value={gradeFilter} onChange={(event) => setGradeFilter(event.target.value)}
             className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
             <option value="all">Todos los grados</option>
             {grades.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
-        <label className="text-sm font-medium text-slate-700">
-          Sección
-          <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            <option value="all">Todas las secciones</option>
-            {sections.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
       </section>
@@ -289,7 +270,7 @@ export const AttendanceView: React.FC = () => {
         {visibleRoster.length === 0 ? (
           <div className="px-5 py-10 text-center">
             <p className="font-semibold text-slate-800">No hay alumnos disponibles</p>
-            <p className="mt-1 text-sm text-slate-500">Verifica las matrículas activas o las asignaciones de sección del docente.</p>
+            <p className="mt-1 text-sm text-slate-500">Verifica las matrículas activas o las asignaciones de cursos del docente.</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -299,7 +280,7 @@ export const AttendanceView: React.FC = () => {
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{index + 1}</span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900">{student.student_name}</p>
-                    <p className="text-xs text-slate-500">{student.grade_name} · {student.section_name}</p>
+                    <p className="text-xs text-slate-500">{student.grade_name}</p>
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">
