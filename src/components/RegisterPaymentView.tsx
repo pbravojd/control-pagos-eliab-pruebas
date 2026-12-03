@@ -790,7 +790,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                       type="text"
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Ej. Pago parcial acordado con apoderado"
+                      placeholder="Ej. Pago realizado por el apoderado"
                       className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
                     />
                   </div>
