@@ -231,7 +231,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       }).select('id').single();
       if (err) throw err;
       setTitle(''); setEvaluationId(data.id); setNotice('Evaluación agregada.');
-      const { data: fresh } = await db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id').eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date');
+      const { data: fresh } = await db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id,competency_id').eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date');
       setEvaluations((fresh || []) as Evaluation[]);
     } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo agregar la evaluación.'); }
     finally { setSaving(false); }
