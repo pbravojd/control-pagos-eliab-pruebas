@@ -90,11 +90,12 @@ export const GradesView: React.FC<Props> = ({ role }) => {
 
   useEffect(() => {
     if (!db || !assignment || !bimesterId) { setCompetencies([]); setCompetencyWeights({}); return; }
+    const client = db;
     let alive = true;
     async function loadCompetencies() {
       const [{ data: competencyRows, error: competencyError }, { data: weightRows, error: weightError }] = await Promise.all([
-        db.from('course_competencies').select('id,course_id,name,active').eq('course_id', assignment!.course_id).order('name'),
-        db.from('course_competency_weights').select('competency_id,weight').eq('school_year_id', yearId).eq('bimester_id', bimesterId).eq('course_id', assignment!.course_id)
+        client.from('course_competencies').select('id,course_id,name,active').eq('course_id', assignment!.course_id).order('name'),
+        client.from('course_competency_weights').select('competency_id,weight').eq('school_year_id', yearId).eq('bimester_id', bimesterId).eq('course_id', assignment!.course_id)
       ]);
       if (competencyError) throw competencyError;
       if (weightError) throw weightError;
