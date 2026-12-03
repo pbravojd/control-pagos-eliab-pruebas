@@ -5,6 +5,9 @@ import {
   fetchActiveSchoolYear,
   fetchAcademicBimesters,
   fetchAttendanceForDate,
+  fetchAttendanceForMonth,
+  fetchAttendanceMonthClosure,
+  setAttendanceMonthStatus,
   fetchAttendanceRoster,
   fetchAcademicGrades,
   saveAttendanceRecord,
@@ -29,11 +32,13 @@ function peruToday(): string {
   }).format(new Date());
 }
 
-export const AttendanceView: React.FC = () => {
+export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
   const [academicGrades, setAcademicGrades] = useState<Array<{id:string;name:string;sort_order:number;level_order:number}>>([]);
   const [bimesterId, setBimesterId] = useState('');
+  const [schoolYearId, setSchoolYearId] = useState('');
+  const [monthClosed, setMonthClosed] = useState(false);
   const [attendanceDate, setAttendanceDate] = useState(peruToday());
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus | ''>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -61,6 +66,7 @@ export const AttendanceView: React.FC = () => {
           fetchAcademicGrades(),
         ]);
         if (!active) return;
+        setSchoolYearId(year.id);
         setBimesters(periods);
         setRoster(students);
         setAcademicGrades(gradeCatalog.filter((grade) => students.some((student) => student.grade_id === grade.id)));
@@ -116,6 +122,23 @@ export const AttendanceView: React.FC = () => {
     return () => { active = false; };
   }, [bimesterId, attendanceDate, dateIsInBimester]);
 
+
+  useEffect(() => {
+    let active = true;
+    async function loadMonthStatus() {
+      if (!schoolYearId || !attendanceDate) return;
+      setMonthClosed(false);
+      try {
+        const closed = await fetchAttendanceMonthClosure(schoolYearId, Number(attendanceDate.slice(5, 7)));
+        if (active) setMonthClosed(closed);
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : 'No se pudo consultar el cierre mensual.');
+      }
+    }
+    void loadMonthStatus();
+    return () => { active = false; };
+  }, [schoolYearId, attendanceDate]);
+
   const grades = academicGrades;
   const visibleRoster = useMemo(
     () => roster.filter((item) => gradeFilter === 'all' || item.grade_id === gradeFilter)
@@ -130,6 +153,56 @@ export const AttendanceView: React.FC = () => {
     justified: visibleRoster.filter((item) => statuses[item.enrollment_id] === 'falta_justificada').length,
     unmarked: visibleRoster.filter((item) => !statuses[item.enrollment_id]).length,
   }), [visibleRoster, statuses]);
+
+  async function downloadMonthlyReport() {
+    if (!schoolYearId || gradeFilter === 'all' || visibleRoster.length === 0) return;
+    setSaving(true); setError(null); setNotice(null);
+    try {
+      const month = Number(attendanceDate.slice(5, 7));
+      const year = Number(attendanceDate.slice(0, 4));
+      const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+      const lastDay = new Date(year, month, 0).getDate();
+      const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      const records = await fetchAttendanceForMonth(schoolYearId, gradeFilter, startDate, endDate);
+      const rows = visibleRoster.map((student, index) => {
+        const mine = records.filter((record) => record.enrollment_id === student.enrollment_id);
+        const present = mine.filter((record) => record.status === 'presente').length;
+        const late = mine.filter((record) => record.status === 'tardanza').length;
+        const absent = mine.filter((record) => record.status === 'falta').length;
+        const justified = mine.filter((record) => record.status === 'falta_justificada').length;
+        return [String(index + 1), student.student_name, String(present), String(late), String(absent), String(justified), String(mine.length)];
+      });
+      const gradeName = academicGrades.find((grade) => grade.id === gradeFilter)?.name ?? 'Aula';
+      const doc = new jsPDF({ orientation: 'landscape' });
+      doc.setFontSize(15);
+      doc.text('I.E.P. ELIAB - REPORTE MENSUAL DE ASISTENCIA', 14, 16);
+      doc.setFontSize(10);
+      doc.text(`Aula: ${gradeName} · Mes: ${String(month).padStart(2, '0')}/${year}`, 14, 23);
+      doc.text(`Alumnos: ${visibleRoster.length} · Registros: ${records.length}`, 14, 30);
+      autoTable(doc, { startY: 36, head: [['N°', 'Alumno', 'Presente', 'Tardanza', 'Falta', 'Justificada', 'Días registrados']], body: rows, styles: { fontSize: 8, cellPadding: 2 }, headStyles: { fillColor: [0, 59, 130] } });
+      doc.save(`Asistencia_Mensual_${gradeName.replace(/\\s+/g, '_')}_${year}_${String(month).padStart(2, '0')}.pdf`);
+      setNotice('Reporte mensual PDF generado.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo generar el reporte mensual.');
+    } finally { setSaving(false); }
+  }
+
+  async function handleMonthStatus(action: 'close' | 'reopen') {
+    if (!isAdmin || !schoolYearId) return;
+    const month = Number(attendanceDate.slice(5, 7));
+    const monthLabel = new Intl.DateTimeFormat('es-PE', { month: 'long' }).format(new Date(Number(attendanceDate.slice(0,4)), month - 1, 1));
+    const reason = window.prompt(`Indica el motivo para ${action === 'close' ? 'cerrar' : 'reabrir'} ${monthLabel}:`);
+    if (!reason?.trim()) return;
+    if (!window.confirm(`¿Confirmas ${action === 'close' ? 'cerrar' : 'reabrir'} el mes de ${monthLabel}?`)) return;
+    setSaving(true); setError(null); setNotice(null);
+    try {
+      await setAttendanceMonthStatus({ schoolYearId, month, action, reason: reason.trim() });
+      setMonthClosed(action === 'close');
+      setNotice(action === 'close' ? 'Mes cerrado. No se podrán registrar ni modificar asistencias.' : 'Mes reabierto. Se permite nuevamente registrar y modificar asistencias.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar el cierre mensual.');
+    } finally { setSaving(false); }
+  }
 
   function downloadDailyReport() {
     if (!selectedBimester || !dateIsInBimester || visibleRoster.length === 0) return;
@@ -148,7 +221,7 @@ export const AttendanceView: React.FC = () => {
     doc.save('Asistencia_' + attendanceDate + '.pdf');
   }
   async function handleSave() {
-    if (!selectedBimester || !dateIsInBimester || selectedBimester.is_closed) return;
+    if (!selectedBimester || !dateIsInBimester || selectedBimester.is_closed || monthClosed) return;
     const selected = visibleRoster.filter((item) => statuses[item.enrollment_id]);
     if (selected.length === 0) {
       setNotice('Selecciona al menos un estado de asistencia.');
@@ -221,6 +294,24 @@ export const AttendanceView: React.FC = () => {
         </label>
       </section>
 
+
+      {monthClosed && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Este mes está cerrado por administración. No se permite registrar ni modificar asistencias.
+        </div>
+      )}
+      {isAdmin && schoolYearId && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Cierre mensual de asistencia</p>
+            <p className="text-xs text-slate-500">El cierre bloquea nuevos registros y modificaciones sin alterar los datos guardados.</p>
+          </div>
+          <button type="button" disabled={saving} onClick={() => void handleMonthStatus(monthClosed ? 'reopen' : 'close')}
+            className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">
+            {monthClosed ? 'Reabrir mes' : 'Cerrar mes'}
+          </button>
+        </div>
+      )}
       {selectedBimester?.is_closed && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Este bimestre está cerrado. La asistencia solo puede consultarse.
@@ -257,10 +348,15 @@ export const AttendanceView: React.FC = () => {
             <button type="button" onClick={downloadDailyReport}
               disabled={!dateIsInBimester || visibleRoster.length === 0}
               className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
-              Descargar PDF
+              PDF diario
+            </button>
+            <button type="button" onClick={() => void downloadMonthlyReport()}
+              disabled={saving || gradeFilter === 'all' || visibleRoster.length === 0}
+              className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
+              PDF mensual por aula
             </button>
             <button type="button" onClick={handleSave}
-              disabled={saving || !dateIsInBimester || !!selectedBimester?.is_closed || counts.unmarked === visibleRoster.length}
+              disabled={saving || !dateIsInBimester || !!selectedBimester?.is_closed || monthClosed || counts.unmarked === visibleRoster.length}
               className="min-h-11 rounded-xl bg-[#003B82] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#002D66] disabled:cursor-not-allowed disabled:opacity-50">
               {saving ? 'Guardando...' : 'Guardar asistencia'}
             </button>
@@ -285,7 +381,7 @@ export const AttendanceView: React.FC = () => {
                 </div>
                 <div className="flex flex-col gap-2">
                   <select value={statuses[student.enrollment_id] ?? ''}
-                    disabled={!!selectedBimester?.is_closed || !dateIsInBimester}
+                    disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
                     onChange={(event) => setStatuses((prev) => ({
                       ...prev,
                       [student.enrollment_id]: event.target.value as AttendanceStatus | '',
