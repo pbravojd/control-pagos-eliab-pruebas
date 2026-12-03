@@ -297,7 +297,7 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
             className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" />
         </label>
         <label className="text-sm font-medium text-slate-700">
-          Grado
+          Salón
           <select value={classroomFilter} onChange={(event) => setClassroomFilter(event.target.value)}
             className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
             <option value="all">Todos los salones</option>
