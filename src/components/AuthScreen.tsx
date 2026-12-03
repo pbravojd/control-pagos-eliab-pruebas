@@ -58,11 +58,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
       if (!currentSessionData.session?.user.is_anonymous) {
         const { error: anonymousError } = await supabase.auth.signInAnonymously();
         if (anonymousError) {
-        setErrorMsg(
-          anonymousError.message.toLowerCase().includes('anonymous')
-            ? 'El acceso por código aún no está habilitado en la configuración de Supabase.'
-            : 'No se pudo iniciar el acceso por código. Inténtalo nuevamente.'
-        );
+          setErrorMsg(
+            anonymousError.message.toLowerCase().includes('anonymous')
+              ? 'El acceso por código aún no está habilitado en la configuración de Supabase.'
+              : 'No se pudo iniciar el acceso por código. Inténtalo nuevamente.'
+          );
           return;
         }
       }
