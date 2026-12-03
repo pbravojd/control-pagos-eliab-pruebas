@@ -23,6 +23,7 @@ import {
 
 interface ConductViewProps {
   isAdmin: boolean;
+  isParent: boolean;
 }
 
 const CATEGORIES: ConductCategory[] = ['Leve', 'Moderada', 'Grave', 'Muy Grave'];
@@ -52,7 +53,7 @@ function makeCode(title: string, category: ConductCategory): string {
   return `${category.toUpperCase().replace(/[^A-Z]+/g, '')}_${slug || 'INCIDENCIA'}`;
 }
 
-export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
+export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
   const [academicGrades, setAcademicGrades] = useState<Array<{id:string;name:string;sort_order:number;level_order:number}>>([]);
@@ -182,7 +183,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
 
   async function handleRegister(event: React.FormEvent) {
     event.preventDefault();
-    if (!selectedBimester || selectedBimester.is_closed || !dateIsInBimester) return;
+    if (isParent || !selectedBimester || selectedBimester.is_closed || !dateIsInBimester) return;
     if (!enrollmentId || !typeId || !description.trim()) {
       setError('Selecciona al alumno, el tipo de incidencia e ingresa una descripción.');
       return;
@@ -210,6 +211,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
 
   async function handleSaveType(event: React.FormEvent) {
     event.preventDefault();
+    if (!isAdmin) return;
     const points = Number(typeForm.pointsDeducted);
     if (!typeForm.title.trim() || !Number.isFinite(points) || points <= 0 || points > 20) {
       setError('Completa el título y un descuento mayor que 0 y máximo 20.');
@@ -242,6 +244,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
   }
 
   async function handleAnnul() {
+    if (!isAdmin) return;
     if (!annullingIncident || !annulmentReason.trim()) {
       setError('Escribe el motivo de anulación.');
       return;
@@ -431,6 +434,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
         </section>
       )}
 
+      {!isParent && (
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="font-bold text-slate-900">Registrar incidencia</h2>
         {selectedBimester?.is_closed ? (
@@ -473,6 +477,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
           </form>
         )}
       </section>
+      )}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-5 py-4">
