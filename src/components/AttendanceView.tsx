@@ -9,7 +9,6 @@ import {
   fetchAttendanceMonthClosure,
   setAttendanceMonthStatus,
   fetchAttendanceRoster,
-  fetchAcademicGrades,
   saveAttendanceRecord,
   type AcademicBimester,
   type AttendanceRosterStudent,
@@ -35,14 +34,13 @@ function peruToday(): string {
 export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
-  const [academicGrades, setAcademicGrades] = useState<Array<{id:string;name:string;sort_order:number;level_order:number}>>([]);
   const [bimesterId, setBimesterId] = useState('');
   const [schoolYearId, setSchoolYearId] = useState('');
   const [monthClosed, setMonthClosed] = useState(false);
   const [attendanceDate, setAttendanceDate] = useState(peruToday());
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus | ''>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [gradeFilter, setGradeFilter] = useState('all');
+  const [classroomFilter, setClassroomFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,16 +58,14 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
       setError(null);
       try {
         const year = await fetchActiveSchoolYear();
-        const [periods, students, gradeCatalog] = await Promise.all([
+        const [periods, students] = await Promise.all([
           fetchAcademicBimesters(year.id),
           fetchAttendanceRoster(year.id),
-          fetchAcademicGrades(),
         ]);
         if (!active) return;
         setSchoolYearId(year.id);
         setBimesters(periods);
         setRoster(students);
-        setAcademicGrades(gradeCatalog.filter((grade) => students.some((student) => student.grade_id === grade.id)));
         if (periods.length === 0) {
           setError('El año escolar activo todavía no tiene bimestres configurados.');
           return;
@@ -139,11 +135,25 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
     return () => { active = false; };
   }, [schoolYearId, attendanceDate]);
 
-  const grades = academicGrades;
+  const classrooms = useMemo(() => {
+    const unique = new Map<string, { id: string; grade_id: string; section_id: string; label: string; grade_name: string; section_name: string }>();
+    roster.forEach((student) => {
+      const id = `${student.grade_id}:${student.section_id}`;
+      if (!unique.has(id)) unique.set(id, {
+        id, grade_id: student.grade_id, section_id: student.section_id,
+        label: `${student.grade_name} · ${student.section_name}`,
+        grade_name: student.grade_name, section_name: student.section_name,
+      });
+    });
+    return Array.from(unique.values()).sort((a, b) =>
+      a.grade_name.localeCompare(b.grade_name, 'es') || a.section_name.localeCompare(b.section_name, 'es')
+    );
+  }, [roster]);
+  const selectedClassroom = classrooms.find((item) => item.id === classroomFilter) ?? null;
   const visibleRoster = useMemo(
-    () => roster.filter((item) => gradeFilter === 'all' || item.grade_id === gradeFilter)
+    () => roster.filter((item) => classroomFilter === 'all' || `${item.grade_id}:${item.section_id}` === classroomFilter)
       .sort((a, b) => a.student_name.localeCompare(b.student_name, 'es')),
-    [roster, gradeFilter]
+    [roster, classroomFilter]
   );
 
   const counts = useMemo(() => ({
@@ -155,7 +165,7 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   }), [visibleRoster, statuses]);
 
   async function downloadMonthlyReport() {
-    if (!schoolYearId || gradeFilter === 'all' || visibleRoster.length === 0) return;
+    if (!schoolYearId || !selectedClassroom || visibleRoster.length === 0) return;
     setSaving(true); setError(null); setNotice(null);
     try {
       const month = Number(attendanceDate.slice(5, 7));
@@ -163,7 +173,7 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
       const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
       const lastDay = new Date(year, month, 0).getDate();
       const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-      const records = await fetchAttendanceForMonth(schoolYearId, gradeFilter, startDate, endDate);
+      const records = await fetchAttendanceForMonth(schoolYearId, selectedClassroom.grade_id, selectedClassroom.section_id, startDate, endDate);
       const rows = visibleRoster.map((student, index) => {
         const mine = records.filter((record) => record.enrollment_id === student.enrollment_id);
         const present = mine.filter((record) => record.status === 'presente').length;
@@ -172,15 +182,15 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         const justified = mine.filter((record) => record.status === 'falta_justificada').length;
         return [String(index + 1), student.student_name, String(present), String(late), String(absent), String(justified), String(mine.length)];
       });
-      const gradeName = academicGrades.find((grade) => grade.id === gradeFilter)?.name ?? 'Aula';
+      const classroomName = selectedClassroom.label;
       const doc = new jsPDF({ orientation: 'landscape' });
       doc.setFontSize(15);
       doc.text('I.E.P. ELIAB - REPORTE MENSUAL DE ASISTENCIA', 14, 16);
       doc.setFontSize(10);
-      doc.text(`Aula: ${gradeName} · Mes: ${String(month).padStart(2, '0')}/${year}`, 14, 23);
+      doc.text(`Salón: ${classroomName} · Mes: ${String(month).padStart(2, '0')}/${year}`, 14, 23);
       doc.text(`Alumnos: ${visibleRoster.length} · Registros: ${records.length}`, 14, 30);
       autoTable(doc, { startY: 36, head: [['N°', 'Alumno', 'Presente', 'Tardanza', 'Falta', 'Justificada', 'Días registrados']], body: rows, styles: { fontSize: 8, cellPadding: 2 }, headStyles: { fillColor: [0, 59, 130] } });
-      doc.save(`Asistencia_Mensual_${gradeName.replace(/\\s+/g, '_')}_${year}_${String(month).padStart(2, '0')}.pdf`);
+      doc.save(`Asistencia_Mensual_${classroomName.replace(/[^a-z0-9]+/gi, '_')}_${year}_${String(month).padStart(2, '0')}.pdf`);
       setNotice('Reporte mensual PDF generado.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo generar el reporte mensual.');
@@ -213,7 +223,7 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
     doc.text('Periodo: ' + selectedBimester.name + ' · Fecha: ' + attendanceDate, 14, 23);
     doc.text('Presentes: ' + counts.present + ' · Tardanzas: ' + counts.late + ' · Faltas: ' + counts.absent + ' · Justificadas: ' + counts.justified + ' · Sin registrar: ' + counts.unmarked, 14, 30);
     const rows = visibleRoster.map((student, index) => [
-      String(index + 1), student.student_name, student.grade_name,
+      String(index + 1), student.student_name, `${student.grade_name} · ${student.section_name}`,
       STATUS_OPTIONS.find((option) => option.value === statuses[student.enrollment_id])?.label ?? 'Sin registrar',
       notes[student.enrollment_id] ?? '',
     ]);
@@ -222,11 +232,13 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   }
   async function handleSave() {
     if (!selectedBimester || !dateIsInBimester || selectedBimester.is_closed || monthClosed) return;
-    const selected = visibleRoster.filter((item) => statuses[item.enrollment_id]);
-    if (selected.length === 0) {
-      setNotice('Selecciona al menos un estado de asistencia.');
+    const unmarkedStudents = visibleRoster.filter((item) => !statuses[item.enrollment_id]);
+    if (unmarkedStudents.length > 0) {
+      setError(`Falta asignar el estado de asistencia a ${unmarkedStudents.length} alumno(s). No se guardó ningún registro.`);
+      setNotice(null);
       return;
     }
+    const selected = visibleRoster;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -286,10 +298,10 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         </label>
         <label className="text-sm font-medium text-slate-700">
           Grado
-          <select value={gradeFilter} onChange={(event) => setGradeFilter(event.target.value)}
+          <select value={classroomFilter} onChange={(event) => setClassroomFilter(event.target.value)}
             className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            <option value="all">Todos los grados</option>
-            {grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
+            <option value="all">Todos los salones</option>
+            {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.label}</option>)}
           </select>
         </label>
       </section>
@@ -351,12 +363,12 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
               PDF diario
             </button>
             <button type="button" onClick={() => void downloadMonthlyReport()}
-              disabled={saving || gradeFilter === 'all' || visibleRoster.length === 0}
+              disabled={saving || !selectedClassroom || visibleRoster.length === 0}
               className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50">
-              PDF mensual por aula
+              PDF mensual por salón
             </button>
             <button type="button" onClick={handleSave}
-              disabled={saving || !dateIsInBimester || !!selectedBimester?.is_closed || monthClosed || counts.unmarked === visibleRoster.length}
+              disabled={saving || !dateIsInBimester || !!selectedBimester?.is_closed || monthClosed || counts.unmarked > 0 || visibleRoster.length === 0}
               className="min-h-11 rounded-xl bg-[#003B82] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#002D66] disabled:cursor-not-allowed disabled:opacity-50">
               {saving ? 'Guardando...' : 'Guardar asistencia'}
             </button>
@@ -376,7 +388,7 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{index + 1}</span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900">{student.student_name}</p>
-                    <p className="text-xs text-slate-500">{student.grade_name}</p>
+                    <p className="text-xs text-slate-500">{student.grade_name} · {student.section_name}</p>
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">
@@ -391,7 +403,7 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                     {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                   <input value={notes[student.enrollment_id] ?? ''}
-                    disabled={!!selectedBimester?.is_closed || !dateIsInBimester}
+                    disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
                     onChange={(event) => setNotes((prev) => ({ ...prev, [student.enrollment_id]: event.target.value }))}
                     placeholder="Observación (opcional)"
                     className="min-h-9 w-full rounded-lg border border-slate-200 px-3 text-xs" />
