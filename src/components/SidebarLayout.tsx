@@ -87,14 +87,14 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-sm font-semibold transition-colors min-h-[46px] ${
+                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-sm font-semibold transition-colors min-h-[46px] bg-white ${
                   active
-                    ? 'bg-[#003B82] text-white'
-                    : 'text-slate-700 hover:bg-[#E6F6FA]/70 hover:text-[#003B82]'
+                    ? 'bg-[#CCFBF1] text-[#0F766E] shadow-sm'
+                    : 'text-slate-700 hover:text-[#0F766E]'
                 }`}
               >
                 <Icon
-                  className={`h-5 w-5 shrink-0 ${active ? 'text-[#7DD3FC]' : 'text-[#007A94]'}`}
+                  className={`h-5 w-5 shrink-0 ${active ? 'text-[#0F766E]' : 'text-[#0D9488]'}`}
                 />
                 <span className="truncate">{item.label}</span>
               </button>
@@ -186,11 +186,11 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className={`flex h-full flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
-                active ? 'text-[#003B82]' : 'text-slate-500 hover:text-slate-800'
+              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-lg bg-white px-1 transition-colors ${
+                active ? 'bg-[#CCFBF1] text-[#0F766E]' : 'text-slate-500'
               }`}
             >
-              <Icon className={`h-5 w-5 ${active ? 'text-[#0093B2]' : ''}`} />
+              <Icon className={`h-5 w-5 ${active ? 'text-[#0F766E]' : ''}`} />
               <span className="text-[10px] font-semibold leading-none tracking-tight">
                 {item.mobileLabel}
               </span>
