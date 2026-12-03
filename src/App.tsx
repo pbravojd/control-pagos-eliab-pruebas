@@ -454,6 +454,7 @@ export default function App() {
             {currentView === 'payments' && (
               <PaymentsQueryView
                 canManagePayments={userRole === 'administrador'}
+                isParent={userRole === 'padre_de_familia'}
                 grades={grades}
                 students={students}
                 payments={payments}
