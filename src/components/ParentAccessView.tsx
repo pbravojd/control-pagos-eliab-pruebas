@@ -8,7 +8,7 @@ type ParentRow = { id: string; full_name: string; dni: string | null; phone: str
 function generateAccessCode(): string {
   const values = new Uint32Array(1);
   crypto.getRandomValues(values);
-  return String(10_000_000 + (values[0] % 90_000_000));
+  return String(100_000 + (values[0] % 900_000));
 }
 
 export const ParentAccessView: React.FC = () => {
