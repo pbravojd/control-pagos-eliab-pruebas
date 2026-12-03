@@ -3,7 +3,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { getSupabaseClient } from '../lib/supabase';
 
-const CATEGORIES = ['Prácticas', 'Tareas', 'Participación', 'Exámenes', 'Exposición'];
+const CATEGORIES = ['Prácticas', 'Tareas', 'Exámenes', 'Exposición', 'Proyectos'];
 type Props = { role: 'administrador' | 'docente' | 'padre_de_familia' };
 type Assignment = { id: string; school_year_id: string; grade_id: string; section_id: string; course_id: string; grade_name: string; section_name: string; course_name: string };
 type StudentRow = { enrollment_id: string; student_id: string; grade_id: string; section_id: string; student_name: string; grade_name: string; section_name: string };
