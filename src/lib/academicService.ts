@@ -155,6 +155,57 @@ export async function fetchAttendanceForDate(
   return (data ?? []) as AttendanceRecord[];
 }
 
+
+export async function fetchAttendanceForMonth(
+  schoolYearId: string,
+  gradeId: string,
+  startDate: string,
+  endDate: string
+): Promise<Array<{ enrollment_id: string; attendance_date: string; status: AttendanceStatus }>> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('attendances')
+    .select('enrollment_id, attendance_date, status')
+    .eq('school_year_id', schoolYearId)
+    .eq('grade_id', gradeId)
+    .gte('attendance_date', startDate)
+    .lte('attendance_date', endDate)
+    .order('attendance_date');
+  if (error) throw new Error(`No se pudo generar el reporte mensual: ${error.message}`);
+  return (data ?? []) as Array<{ enrollment_id: string; attendance_date: string; status: AttendanceStatus }>;
+}
+
+export async function fetchAttendanceMonthClosure(
+  schoolYearId: string,
+  month: number
+): Promise<boolean> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('attendance_month_closures')
+    .select('is_closed')
+    .eq('school_year_id', schoolYearId)
+    .eq('month', month)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo consultar el cierre mensual: ${error.message}`);
+  return data?.is_closed === true;
+}
+
+export async function setAttendanceMonthStatus(input: {
+  schoolYearId: string;
+  month: number;
+  action: 'close' | 'reopen';
+  reason: string;
+}): Promise<void> {
+  const client = requireSupabase();
+  const { error } = await client.rpc('fn_set_attendance_month_status', {
+    p_school_year_id: input.schoolYearId,
+    p_month: input.month,
+    p_action: input.action,
+    p_reason: input.reason,
+  });
+  if (error) throw new Error(`No se pudo actualizar el cierre mensual: ${error.message}`);
+}
+
 export async function saveAttendanceRecord(input: {
   enrollmentId: string;
   bimesterId: string;
