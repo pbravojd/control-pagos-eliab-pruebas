@@ -78,7 +78,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       : (gradeSections[0]?.id ?? '');
 
   const gradeMap = useMemo(() => new Map(grades.map((g) => [g.id, g])), [grades]);
-  const sectionMap = useMemo(() => new Map(sections.map((s) => [s.id, s])), [sections]);
   const orderedLevels = useMemo(() => getOrderedLevels(grades), [grades]);
 
   const filteredStudents = useMemo(() => {
@@ -466,9 +465,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               {filteredStudents.map((student) => {
                 const grade =
                   student.current_enrollment?.grades ?? gradeMap.get(student.grade_id);
-                const section =
-                  student.current_enrollment?.sections ??
-                  (student.section_id ? sectionMap.get(student.section_id) : undefined);
                 const isConfirming = confirmDeleteId === student.id;
 
                 return (
