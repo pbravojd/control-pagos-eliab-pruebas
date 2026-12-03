@@ -156,7 +156,9 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
 
   const grades = academicGrades;
   const visibleRoster = useMemo(
-    () => roster.filter((item) => gradeFilter === 'all' || item.grade_id === gradeFilter)
+    () => roster.filter((item) => isParent
+      ? item.enrollment_id === enrollmentId
+      : gradeFilter === 'all' || item.grade_id === gradeFilter)
       .sort((a, b) => {
         const gradeA = academicGrades.find((grade) => grade.id === a.grade_id);
         const gradeB = academicGrades.find((grade) => grade.id === b.grade_id);
@@ -164,7 +166,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
           (gradeA?.sort_order ?? 99) - (gradeB?.sort_order ?? 99) ||
           a.student_name.localeCompare(b.student_name, 'es');
       }),
-    [roster, gradeFilter, academicGrades]
+    [roster, gradeFilter, academicGrades, isParent, enrollmentId]
   );
   const scoreMap = useMemo(
     () => new Map(scores.map((item) => [item.enrollment_id, item])),
@@ -351,14 +353,24 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
             {bimesters.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_closed ? ' · Cerrado' : ''}</option>)}
           </select>
         </label>
-        <label className="text-sm font-medium text-slate-700">
-          Grado
-          <select value={gradeFilter} onChange={(event) => setGradeFilter(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            <option value="all">Todos los grados</option>
-            {grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
-          </select>
-        </label>
+        {isParent ? (
+          <label className="text-sm font-medium text-slate-700">
+            Alumno
+            <select value={enrollmentId} onChange={(event) => setEnrollmentId(event.target.value)}
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
+              {roster.map((student) => <option key={student.enrollment_id} value={student.enrollment_id}>{student.student_name}</option>)}
+            </select>
+          </label>
+        ) : (
+          <label className="text-sm font-medium text-slate-700">
+            Grado
+            <select value={gradeFilter} onChange={(event) => setGradeFilter(event.target.value)}
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
+              <option value="all">Todos los grados</option>
+              {grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
+            </select>
+          </label>
+        )}
       </section>
 
       {isAdmin && (
