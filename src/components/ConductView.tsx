@@ -99,7 +99,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
         const [periods, students, types, gradeCatalog] = await Promise.all([
           fetchAcademicBimesters(year.id),
           fetchAttendanceRoster(year.id),
-          fetchConductCatalog(!isAdmin ? false : true),
+          isParent ? Promise.resolve([]) : fetchConductCatalog(!isAdmin),
           fetchAcademicGrades(),
         ]);
         if (!active) return;
