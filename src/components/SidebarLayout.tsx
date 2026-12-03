@@ -87,10 +87,10 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-sm font-semibold transition-colors min-h-[46px] bg-white ${
+                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-sm font-semibold transition-colors min-h-[46px] ${
                   active
                     ? 'bg-[#CCFBF1] text-[#0F766E] shadow-sm'
-                    : 'text-slate-700 hover:text-[#0F766E]'
+                    : 'bg-white text-slate-700 hover:text-[#0F766E]'
                 }`}
               >
                 <Icon
@@ -186,8 +186,8 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-lg bg-white px-1 transition-colors ${
-                active ? 'bg-[#CCFBF1] text-[#0F766E]' : 'text-slate-500'
+              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-lg px-1 transition-colors ${
+                active ? 'bg-[#CCFBF1] text-[#0F766E]' : 'bg-white text-slate-500'
               }`}
             >
               <Icon className={`h-5 w-5 ${active ? 'text-[#0F766E]' : ''}`} />
