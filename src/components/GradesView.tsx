@@ -343,7 +343,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       {meritRows.length === 0
         ? <p className="p-4 text-sm text-slate-500">El cuadro se habilitará cuando estén calculados los promedios anuales de todos los cursos de cada alumno.</p>
         : <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Puesto</th><th className="px-4 py-3">Alumno</th><th className="px-4 py-3">Grado / sección</th><th className="px-4 py-3">Promedio general</th></tr></thead>
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Puesto</th><th className="px-4 py-3">Alumno</th><th className="px-4 py-3">Grado</th><th className="px-4 py-3">Promedio general</th></tr></thead>
           <tbody className="divide-y divide-slate-100">{meritRows.map((student) => <tr key={student.enrollment_id}>
             <td className="px-4 py-3 font-bold tabular-nums">{student.rank}</td>
             <td className="px-4 py-3 font-medium text-slate-900">{student.student_name}</td>
