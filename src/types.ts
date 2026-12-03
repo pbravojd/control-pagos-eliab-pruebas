@@ -93,7 +93,9 @@ export interface Student extends StudentSummary {
   school_year_id: string | null;
   parent_name?: string | null;
   parent_phone?: string | null;
-  monthly_fee?: number;\n  pension_discount_type?: 'none' | 'half' | 'full' | 'special';\n  pension_custom_amount?: number | null;
+  monthly_fee?: number;
+  pension_discount_type?: 'none' | 'half' | 'full' | 'special';
+  pension_custom_amount?: number | null;
 
 export interface StudentObligation {
   id: string;
