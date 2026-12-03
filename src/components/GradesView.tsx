@@ -130,7 +130,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       const average = complete ? rows.reduce((sum, row) => sum + Number(row!.annual_average), 0) / rows.length : null;
       return { ...student, average: average === null ? null : Number(average.toFixed(2)) };
     }).filter((student) => student.average !== null) as Array<StudentRow & {average:number}>;
-    candidates.sort((a,b) => a.grade_name.localeCompare(b.grade_name,'es') || a.section_name.localeCompare(b.section_name,'es') || b.average-a.average || a.student_name.localeCompare(b.student_name,'es'));
+    candidates.sort((a,b) => a.grade_name.localeCompare(b.grade_name,'es') || b.average-a.average || a.student_name.localeCompare(b.student_name,'es'));
     let group = '';
     let previousAverage: number | null = null;
     let rank = 0;
