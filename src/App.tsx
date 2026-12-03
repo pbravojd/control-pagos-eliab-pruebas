@@ -384,7 +384,7 @@ export default function App() {
         ) : (
           <>
             {currentView === 'attendance' && <AttendanceView />}
-            {currentView === 'conduct' && <ConductView isAdmin={userRole === 'administrador'} />}
+            {currentView === 'conduct' && <ConductView isAdmin={userRole === 'administrador'} isParent={userRole === 'padre_de_familia'} />}
             {currentView === 'grades' && userRole && <GradesView role={userRole} />}
             {currentView === 'course-assignments' && userRole === 'administrador' && <CourseAssignmentsView />}
             {currentView === 'parent-access' && userRole === 'administrador' && <ParentAccessView />}
