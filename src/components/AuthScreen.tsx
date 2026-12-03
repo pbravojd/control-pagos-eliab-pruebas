@@ -52,14 +52,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
         return;
       }
 
-      const { error: anonymousError } = await supabase.auth.signInAnonymously();
-      if (anonymousError) {
+      const { data: currentSessionData, error: currentSessionError } = await supabase.auth.getSession();
+      if (currentSessionError) throw currentSessionError;
+
+      if (!currentSessionData.session?.user.is_anonymous) {
+        const { error: anonymousError } = await supabase.auth.signInAnonymously();
+        if (anonymousError) {
         setErrorMsg(
           anonymousError.message.toLowerCase().includes('anonymous')
             ? 'El acceso por código aún no está habilitado en la configuración de Supabase.'
             : 'No se pudo iniciar el acceso por código. Inténtalo nuevamente.'
         );
-        return;
+          return;
+        }
       }
 
       const { data, error } = await supabase.rpc('fn_claim_access_code', {
@@ -69,7 +74,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
 
       const claimResult = data as { ok?: boolean; message?: string } | null;
       if (error || !claimResult?.ok) {
-        await supabase.auth.signOut();
+        // Keep the same anonymous session so the database's per-session attempt limit cannot be reset.
         setErrorMsg(claimResult?.message || 'No se pudo validar el código. Inténtalo nuevamente.');
         return;
       }
@@ -80,7 +85,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenGuide }) => {
         setErrorMsg('El código fue validado, pero no se pudo completar la sesión. Inténtalo nuevamente.');
       }
     } catch {
-      await supabase.auth.signOut();
       setErrorMsg('No se pudo conectar con el sistema. Revisa tu conexión e inténtalo nuevamente.');
     } finally {
       setLoading(false);
