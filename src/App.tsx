@@ -458,6 +458,8 @@ export default function App() {
                 grades={grades}
                 students={students}
                 payments={payments}
+                obligations={obligations}
+                schoolYears={schoolYears}
                 onAnnulPayment={handleAnnulPayment}
               />
             )}
