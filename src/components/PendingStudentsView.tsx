@@ -279,7 +279,6 @@ export const PendingStudentsView: React.FC<PendingStudentsViewProps> = ({
             {pendingObligations.map((ob) => {
               const student = studentMap.get(ob.student_id);
               const grade = ob.grade ?? gradeMap.get(ob.grade_id);
-              const section = ob.section ?? student?.current_enrollment?.sections;
               const obYear = schoolYearMap.get(ob.school_year_id);
               const isPartial = ob.amount_paid > 0;
 
@@ -305,12 +304,6 @@ export const PendingStudentsView: React.FC<PendingStudentsViewProps> = ({
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500">
                       <span>{grade?.name ?? 'Sin matrícula'}</span>
-                      {section && (
-                        <>
-                          <span aria-hidden="true"> · </span>
-                          <span>Sección {section.name}</span>
-                        </>
-                      )}
                       <span aria-hidden="true"> · </span>
                       <span className="font-semibold text-slate-700">
                         {formatObligationPeriod(ob.concept, ob.period_month, obYear)}
