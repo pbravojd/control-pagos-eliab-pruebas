@@ -77,6 +77,32 @@ export async function fetchAcademicBimesters(
   return (data ?? []) as AcademicBimester[];
 }
 
+export interface AcademicGrade {
+  id: string;
+  name: string;
+  sort_order: number;
+  level_order: number;
+}
+
+export async function fetchAcademicGrades(): Promise<AcademicGrade[]> {
+  const client = requireSupabase();
+  const [gradesResult, levelsResult] = await Promise.all([
+    client.from('grades').select('id, name, sort_order, level_id'),
+    client.from('levels').select('id, sort_order'),
+  ]);
+  if (gradesResult.error) throw new Error(`No se pudieron cargar los grados: ${gradesResult.error.message}`);
+  if (levelsResult.error) throw new Error(`No se pudieron cargar los niveles: ${levelsResult.error.message}`);
+  const levelOrder = new Map((levelsResult.data ?? []).map((level: any) => [level.id, Number(level.sort_order) || 0]));
+  return (gradesResult.data ?? [])
+    .map((grade: any) => ({
+      id: grade.id,
+      name: grade.name,
+      sort_order: Number(grade.sort_order) || 0,
+      level_order: levelOrder.get(grade.level_id) || 0,
+    }))
+    .sort((a, b) => a.level_order - b.level_order || a.sort_order - b.sort_order || a.name.localeCompare(b.name, 'es'));
+}
+
 export async function fetchAttendanceRoster(
   schoolYearId: string
 ): Promise<AttendanceRosterStudent[]> {
