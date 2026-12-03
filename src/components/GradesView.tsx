@@ -26,6 +26,8 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
   const [evaluationId, setEvaluationId] = useState('');
+  const [parentEnrollmentId, setParentEnrollmentId] = useState('');
+  const [parentGradeRows, setParentGradeRows] = useState<Array<{ course_id:string; course_name:string; evaluation_id:string; category:string; title:string; evaluation_date:string; score:number|null; average:number|null; average_status:string }>>([]);
   const [competencies, setCompetencies] = useState<Competency[]>([]);
   const [competencyWeights, setCompetencyWeights] = useState<Record<string,string>>({});
   const [competencyName, setCompetencyName] = useState('');
@@ -110,6 +112,68 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     void loadCompetencies().catch((e) => setError(e instanceof Error ? e.message : 'No se pudieron cargar las competencias.'));
     return () => { alive = false; };
   }, [assignmentId, bimesterId, yearId]);
+
+  useEffect(() => {
+    if (!isParent) return;
+    if (!students.length) {
+      setParentEnrollmentId('');
+      setParentGradeRows([]);
+      return;
+    }
+    if (!students.some((student) => student.enrollment_id === parentEnrollmentId)) {
+      setParentEnrollmentId(students[0].enrollment_id);
+    }
+  }, [isParent, students, parentEnrollmentId]);
+
+  useEffect(() => {
+    if (!isParent || !db || !bimesterId || !bimester?.is_closed || !parentEnrollmentId) {
+      setParentGradeRows([]);
+      return;
+    }
+    const selected = students.find((student) => student.enrollment_id === parentEnrollmentId);
+    if (!selected) return;
+    let alive = true;
+    async function loadParentGrades() {
+      setError('');
+      const childEvaluations = evaluations.filter((item) =>
+        item.grade_id === selected!.grade_id && item.section_id === selected!.section_id
+      );
+      if (!childEvaluations.length) {
+        if (alive) setParentGradeRows([]);
+        return;
+      }
+      const evaluationIds = childEvaluations.map((item) => item.id);
+      const courseIds = Array.from(new Set(childEvaluations.map((item) => item.course_id)));
+      const [{ data: gradeRows, error: gradeError }, { data: averageRows, error: averageError }, { data: courses, error: courseError }] = await Promise.all([
+        db.from('student_grades').select('evaluation_id,score').eq('enrollment_id', selected!.enrollment_id).in('evaluation_id', evaluationIds),
+        db.from('bimester_averages').select('course_id,average,status').eq('bimester_id', bimesterId).eq('enrollment_id', selected!.enrollment_id).in('course_id', courseIds),
+        db.from('courses').select('id,name').in('id', courseIds)
+      ]);
+      if (gradeError) throw gradeError;
+      if (averageError) throw averageError;
+      if (courseError) throw courseError;
+      if (!alive) return;
+      const gradeMap = new Map((gradeRows || []).map((row:any) => [row.evaluation_id, Number(row.score)]));
+      const averageMap = new Map((averageRows || []).map((row:any) => [row.course_id, row]));
+      const courseNameMap = new Map((courses || []).map((row:any) => [row.id, row.name]));
+      setParentGradeRows(childEvaluations.map((item) => {
+        const average:any = averageMap.get(item.course_id);
+        return {
+          course_id: item.course_id,
+          course_name: courseNameMap.get(item.course_id) || 'Curso',
+          evaluation_id: item.id,
+          category: item.category,
+          title: item.title,
+          evaluation_date: item.evaluation_date,
+          score: gradeMap.has(item.id) ? gradeMap.get(item.id)! : null,
+          average: average?.average === null || average?.average === undefined ? null : Number(average.average),
+          average_status: average?.status || 'pendiente'
+        };
+      }).sort((a,b) => a.course_name.localeCompare(b.course_name,'es') || a.evaluation_date.localeCompare(b.evaluation_date)));
+    }
+    void loadParentGrades().catch((e) => { if (alive) setError(e instanceof Error ? e.message : 'No se pudieron cargar las notas del estudiante.'); });
+    return () => { alive = false; };
+  }, [isParent, db, bimesterId, bimester?.is_closed, parentEnrollmentId, students, evaluations]);
 
   const activeEvaluations = useMemo(() => evaluations.filter((e) => isParent
     ? students.some((s) => s.grade_id === e.grade_id && s.section_id === e.section_id)
@@ -366,6 +430,65 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   }
 
   if (loading) return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-600">Cargando calificaciones...</div>;
+
+  if (isParent) {
+    const selectedStudent = students.find((student) => student.enrollment_id === parentEnrollmentId) || null;
+    const selectedBimester = bimesters.find((item) => item.id === bimesterId) || null;
+    const parentCourses = Array.from(new Set(parentGradeRows.map((row) => row.course_id))).map((courseId) => {
+      const rows = parentGradeRows.filter((row) => row.course_id === courseId);
+      const average = rows.find((row) => row.average_status === 'calculado')?.average ?? null;
+      return { courseId, name: rows[0]?.course_name || 'Curso', rows, average };
+    });
+
+    return <div className="mx-auto max-w-4xl space-y-5">
+      <header>
+        <h1 className="text-2xl font-bold text-slate-900">Notas de mi hijo(a)</h1>
+        <p className="mt-1 text-sm text-slate-600">Consulta todas las calificaciones del bimestre en un solo lugar.</p>
+      </header>
+      <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+        {students.length > 1 && <label className="text-sm font-semibold text-slate-700">Selecciona a tu hijo(a)
+          <select value={parentEnrollmentId} onChange={(event)=>setParentEnrollmentId(event.target.value)} className="mt-1.5 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base">
+            {students.map((student)=><option key={student.enrollment_id} value={student.enrollment_id}>{student.student_name}</option>)}
+          </select>
+        </label>}
+        <label className="text-sm font-semibold text-slate-700">Bimestre
+          <select value={bimesterId} onChange={(event)=>setBimesterId(event.target.value)} className="mt-1.5 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-base">
+            {bimesters.map((item)=><option key={item.id} value={item.id}>{item.name}{item.is_closed ? ' · Publicado' : ' · En proceso'}</option>)}
+          </select>
+        </label>
+      </section>
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
+      {!selectedStudent ? <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">No hay estudiantes vinculados a esta cuenta. Comunícate con el colegio.</section> : <>
+        <section className="rounded-2xl border border-[#B8DCE8] bg-[#F0F8FB] p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#007A94]">Estudiante</p>
+          <h2 className="mt-1 text-xl font-bold text-[#003B82]">{selectedStudent.student_name}</h2>
+          <p className="mt-1 text-sm text-slate-600">{selectedStudent.grade_name} · Sección {selectedStudent.section_name}</p>
+        </section>
+        {!selectedBimester?.is_closed ? <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <h2 className="font-bold text-amber-900">Calificaciones aún no publicadas</h2>
+          <p className="mt-1 text-sm text-amber-800">El colegio mostrará las notas cuando el bimestre haya sido cerrado por la administración.</p>
+        </section> : parentCourses.length === 0 ? <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+          <h2 className="font-semibold text-slate-900">Todavía no hay calificaciones disponibles</h2>
+          <p className="mt-1 text-sm text-slate-500">No se encontraron notas publicadas para este estudiante y bimestre.</p>
+        </section> : <div className="space-y-4">
+          {parentCourses.map((course)=><section key={course.courseId} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
+              <h2 className="font-bold text-slate-900">{course.name}</h2>
+              <div className="text-right"><p className="text-[11px] text-slate-500">Promedio</p><p className="text-lg font-bold tabular-nums text-[#003B82]">{course.average === null ? 'Pendiente' : course.average.toFixed(2)}</p></div>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {course.rows.map((row)=><div key={row.evaluation_id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0"><p className="font-medium text-slate-800">{row.title}</p><p className="mt-0.5 text-xs text-slate-500">{row.category} · {row.evaluation_date}</p></div>
+                <p className="shrink-0 text-lg font-bold tabular-nums text-slate-900">{row.score === null ? '—' : row.score.toFixed(2)}</p>
+              </div>)}
+            </div>
+          </section>)}
+          <p className="text-xs text-slate-500">Escala de calificación: 0 a 20. Las notas se publican al cerrar el bimestre.</p>
+        </div>}
+      </>}
+    </div>;
+  }
+
   return <div className="space-y-6">
     <header><h1 className="text-2xl font-bold text-slate-900">Calificaciones</h1><p className="mt-1 text-sm text-slate-600">Registro por curso, competencia y bimestre · Escala de 0 a 20 · Promedio ponderado por competencia.</p></header>
     {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
