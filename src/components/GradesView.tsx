@@ -132,6 +132,8 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     }
     const selected = students.find((student) => student.enrollment_id === parentEnrollmentId);
     if (!selected) return;
+    const client = db;
+    if (!client) return;
     let alive = true;
     async function loadParentGrades() {
       setError('');
@@ -145,9 +147,9 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       const evaluationIds = childEvaluations.map((item) => item.id);
       const courseIds = Array.from(new Set(childEvaluations.map((item) => item.course_id)));
       const [{ data: gradeRows, error: gradeError }, { data: averageRows, error: averageError }, { data: courses, error: courseError }] = await Promise.all([
-        db.from('student_grades').select('evaluation_id,score').eq('enrollment_id', selected!.enrollment_id).in('evaluation_id', evaluationIds),
-        db.from('bimester_averages').select('course_id,average,status').eq('bimester_id', bimesterId).eq('enrollment_id', selected!.enrollment_id).in('course_id', courseIds),
-        db.from('courses').select('id,name').in('id', courseIds)
+        client.from('student_grades').select('evaluation_id,score').eq('enrollment_id', selected!.enrollment_id).in('evaluation_id', evaluationIds),
+        client.from('bimester_averages').select('course_id,average,status').eq('bimester_id', bimesterId).eq('enrollment_id', selected!.enrollment_id).in('course_id', courseIds),
+        client.from('courses').select('id,name').in('id', courseIds)
       ]);
       if (gradeError) throw gradeError;
       if (averageError) throw averageError;
