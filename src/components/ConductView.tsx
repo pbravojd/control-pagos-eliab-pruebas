@@ -16,6 +16,7 @@ import {
   fetchActiveSchoolYear,
   fetchAcademicBimesters,
   fetchAttendanceRoster,
+  fetchAcademicGrades,
   type AcademicBimester,
   type AttendanceRosterStudent,
 } from '../lib/academicService';
@@ -54,6 +55,7 @@ function makeCode(title: string, category: ConductCategory): string {
 export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
+  const [academicGrades, setAcademicGrades] = useState<Array<{id:string;name:string;sort_order:number;level_order:number}>>([]);
   const [catalog, setCatalog] = useState<ConductIncidentType[]>([]);
   const [scores, setScores] = useState<ConductScore[]>([]);
   const [incidents, setIncidents] = useState<ConductIncident[]>([]);
@@ -63,7 +65,6 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
   const [typeId, setTypeId] = useState('');
   const [description, setDescription] = useState('');
   const [gradeFilter, setGradeFilter] = useState('all');
-  const [sectionFilter, setSectionFilter] = useState('all');
   const [typeForm, setTypeForm] = useState(emptyTypeForm);
   const [editingType, setEditingType] = useState(false);
   const [annullingIncident, setAnnullingIncident] = useState<string | null>(null);
@@ -94,14 +95,16 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
       setError(null);
       try {
         const year = await fetchActiveSchoolYear();
-        const [periods, students, types] = await Promise.all([
+        const [periods, students, types, gradeCatalog] = await Promise.all([
           fetchAcademicBimesters(year.id),
           fetchAttendanceRoster(year.id),
           fetchConductCatalog(!isAdmin ? false : true),
+          fetchAcademicGrades(),
         ]);
         if (!active) return;
         setBimesters(periods);
         setRoster(students);
+        setAcademicGrades(isAdmin ? gradeCatalog : gradeCatalog.filter((grade) => students.some((student) => student.grade_id === grade.id)));
         setCatalog(types);
         if (periods.length === 0) {
           setError('El año escolar activo todavía no tiene bimestres configurados.');
@@ -150,24 +153,17 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
     return () => { active = false; };
   }, [bimesterId]);
 
-  const grades = useMemo(
-    () => Array.from(new Map(roster.map((item) => [item.grade_id, item.grade_name])).entries())
-      .sort((a, b) => a[1].localeCompare(b[1], 'es')),
-    [roster]
-  );
-  const sections = useMemo(
-    () => Array.from(new Map(
-      roster.filter((item) => gradeFilter === 'all' || item.grade_id === gradeFilter)
-        .map((item) => [item.section_id, item.section_name])
-    ).entries()).sort((a, b) => a[1].localeCompare(b[1], 'es')),
-    [roster, gradeFilter]
-  );
+  const grades = academicGrades;
   const visibleRoster = useMemo(
-    () => roster.filter((item) =>
-      (gradeFilter === 'all' || item.grade_id === gradeFilter) &&
-      (sectionFilter === 'all' || item.section_id === sectionFilter)
-    ).sort((a, b) => a.student_name.localeCompare(b.student_name, 'es')),
-    [roster, gradeFilter, sectionFilter]
+    () => roster.filter((item) => gradeFilter === 'all' || item.grade_id === gradeFilter)
+      .sort((a, b) => {
+        const gradeA = academicGrades.find((grade) => grade.id === a.grade_id);
+        const gradeB = academicGrades.find((grade) => grade.id === b.grade_id);
+        return (gradeA?.level_order ?? 99) - (gradeB?.level_order ?? 99) ||
+          (gradeA?.sort_order ?? 99) - (gradeB?.sort_order ?? 99) ||
+          a.student_name.localeCompare(b.student_name, 'es');
+      }),
+    [roster, gradeFilter, academicGrades]
   );
   const scoreMap = useMemo(
     () => new Map(scores.map((item) => [item.enrollment_id, item])),
@@ -279,7 +275,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
       doc.setFontSize(10);
       doc.text('I.E.P. ELIAB', 14, 25);
       doc.text(`Alumno: ${student.student_name}`, 14, 34);
-      doc.text(`Grado y sección: ${student.grade_name} - ${student.section_name}`, 14, 40);
+      doc.text(`Grado: ${student.grade_name}`, 14, 40);
       doc.text(`Periodo: ${selectedBimester?.name ?? ''}`, 14, 46);
       doc.text(`Puntaje inicial: 20.00`, 14, 56);
       doc.text(`Puntos descontados: ${totals.discounted.toFixed(2)}`, 14, 62);
@@ -341,7 +337,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
-      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
+      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
         <label className="text-sm font-medium text-slate-700">
           Bimestre
           <select value={bimesterId} onChange={(event) => {
@@ -354,18 +350,10 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
         </label>
         <label className="text-sm font-medium text-slate-700">
           Grado
-          <select value={gradeFilter} onChange={(event) => { setGradeFilter(event.target.value); setSectionFilter('all'); }}
+          <select value={gradeFilter} onChange={(event) => setGradeFilter(event.target.value)}
             className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
             <option value="all">Todos los grados</option>
             {grades.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
-        <label className="text-sm font-medium text-slate-700">
-          Sección
-          <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            <option value="all">Todas las secciones</option>
-            {sections.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
       </section>
@@ -455,7 +443,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
               <select value={enrollmentId} onChange={(event) => setEnrollmentId(event.target.value)}
                 className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" required>
                 <option value="">Seleccionar alumno</option>
-                {visibleRoster.map((item) => <option key={item.enrollment_id} value={item.enrollment_id}>{item.student_name} · {item.grade_name} {item.section_name}</option>)}
+                {visibleRoster.map((item) => <option key={item.enrollment_id} value={item.enrollment_id}>{item.student_name} · {item.grade_name}</option>)}
               </select>
             </label>
             <label className="text-sm font-medium text-slate-700">Tipo de incidencia
@@ -492,7 +480,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
           <p className="mt-1 text-xs text-slate-500">Los descuentos se reinician en cada bimestre. Los registros anulados se conservan en el historial.</p>
         </div>
         {visibleRoster.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-slate-500">No hay alumnos disponibles para este usuario o sección.</p>
+          <p className="px-5 py-8 text-center text-sm text-slate-500">No hay alumnos disponibles para este usuario o grado.</p>
         ) : (
           <div className="divide-y divide-slate-100">
             {visibleRoster.map((student) => {
@@ -504,7 +492,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
                   <summary className="flex cursor-pointer list-none flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-sm font-semibold text-slate-900">{student.student_name}</p>
-                      <p className="text-xs text-slate-500">{student.grade_name} · {student.section_name} · {totals.activeCount} vigente(s), {totals.annulledCount} anulada(s)</p>
+                      <p className="text-xs text-slate-500">{student.grade_name} · {totals.activeCount} vigente(s), {totals.annulledCount} anulada(s)</p>
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="text-sm font-bold tabular-nums text-[#003B82]">{Number(score?.current_points ?? totals.finalPoints).toFixed(2)} / 20</span>
