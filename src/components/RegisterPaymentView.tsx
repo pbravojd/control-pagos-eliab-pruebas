@@ -237,10 +237,10 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
       (!isExonerated && selectedObligation.balance_due <= 0)
     : false;
   const numericAmount = Number(amount);
-  const isOverpayment =
+  const isIncorrectAmount =
     selectedObligation !== null &&
     !Number.isNaN(numericAmount) &&
-    numericAmount > selectedObligation.balance_due + 0.0001;
+    Math.abs(numericAmount - selectedObligation.balance_due) > 0.0001;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -280,10 +280,10 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
       return;
     }
 
-    if (isOverpayment) {
+    if (isIncorrectAmount) {
       setFeedback({
         type: 'error',
-        text: `El monto no puede superar el saldo pendiente (${formatSoles(
+        text: `No se permiten pagos parciales ni pagos por exceso. Debes cancelar el saldo completo (${formatSoles(
           selectedObligation.balance_due
         )}).`,
       });
@@ -353,7 +353,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-slate-900">Registrar pago</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Paso 1: Elige el grado. Paso 2: Toca el alumno. Paso 3: Elige la obligación (Matrícula, Cuota pedagógica o Pensiones) y registra el pago total o parcial.
+          Paso 1: Elige el grado. Paso 2: Toca el alumno. Paso 3: Elige la obligación (Matrícula, Cuota pedagógica o Pensiones) y registra el pago completo de la obligación.
         </p>
       </div>
 
@@ -692,7 +692,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                         className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base font-bold text-slate-900 tabular-nums focus:border-[#0093B2] focus:outline-none disabled:bg-slate-100 min-h-[48px]"
                       />
                       <p className="mt-1 text-xs text-slate-500">
-                        Puedes ingresar un monto menor al saldo para registrar un pago parcial.
+                        Debes cancelar el saldo pendiente completo en un solo pago.
                       </p>
                     </div>
 
@@ -712,7 +712,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                     </div>
                   </div>
 
-                  {isOverpayment && selectedObligation && (
+                  {isIncorrectAmount && selectedObligation && (
                     <div
                       role="alert"
                       className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
@@ -869,7 +869,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
 
                   <button
                     type="submit"
-                    disabled={submitting || isExonerated || isFullyPaid || isOverpayment}
+                    disabled={submitting || isExonerated || isFullyPaid || isIncorrectAmount}
                     className="w-full rounded-xl bg-[#003B82] px-6 py-4 text-base font-bold text-white transition-colors hover:bg-[#002D66] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 min-h-[54px]"
                   >
                     {submitting ? 'Registrando pago...' : 'Confirmar y guardar pago'}
