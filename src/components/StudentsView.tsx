@@ -17,7 +17,8 @@ interface StudentsViewProps {
     section_id?: string;
     parent_name?: string;
     parent_phone?: string;
-    pension_discount_type?: 'none' | 'half' | 'full' | 'special';\n    pension_custom_amount?: number;
+    pension_discount_type?: 'none' | 'half' | 'full' | 'special';
+    pension_custom_amount?: number;
   }) => Promise<void>;
   onUpdateStudent: (
     id: string,
@@ -30,7 +31,8 @@ interface StudentsViewProps {
       section_id?: string;
       parent_name?: string;
       parent_phone?: string;
-      pension_discount_type?: 'none' | 'half' | 'full' | 'special';\n    pension_custom_amount?: number;
+      pension_discount_type?: 'none' | 'half' | 'full' | 'special';
+    pension_custom_amount?: number;
       active?: boolean;
     }
   ) => Promise<void>;
@@ -57,7 +59,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [dni, setDni] = useState('');
   const [gradeId, setGradeId] = useState<string>(grades[0]?.id ?? '');
   const [sectionId, setSectionId] = useState<string>('');
-  const [discountType, setDiscountType] = useState<'none' | 'half' | 'full' | 'special'>('none');\n  const [customPension, setCustomPension] = useState<string>('');
+  const [discountType, setDiscountType] = useState<'none' | 'half' | 'full' | 'special'>('none');
+  const [customPension, setCustomPension] = useState<string>('');
   const [parentName, setParentName] = useState('');
   const [parentPhone, setParentPhone] = useState('');
 
@@ -102,7 +105,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setDni('');
     setParentName('');
     setParentPhone('');
-    setDiscountType('none');\n    setCustomPension('');
+    setDiscountType('none');
+    setCustomPension('');
     const nextGradeId =
       selectedGradeFilter !== 'all' ? selectedGradeFilter : grades[0]?.id ?? '';
     setGradeId(nextGradeId);
@@ -116,7 +120,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setDni(student.dni ?? '');
     setGradeId(student.grade_id || (grades[0]?.id ?? ''));
     setSectionId(student.section_id ?? '');
-    setDiscountType(student.pension_discount_type ?? 'none');\n    setCustomPension(student.pension_custom_amount == null ? '' : String(student.pension_custom_amount));
+    setDiscountType(student.pension_discount_type ?? 'none');
+    setCustomPension(student.pension_custom_amount == null ? '' : String(student.pension_custom_amount));
     setParentName(student.parent_name ?? '');
     setParentPhone(student.parent_phone ?? '');
     setFeedback(null);
