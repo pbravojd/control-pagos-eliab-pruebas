@@ -200,6 +200,20 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     finally { setSaving(false); }
   }
 
+  async function assignSelectedEvaluationCompetency() {
+    if (!db || !isAdmin || !evaluation || !evaluationCompetencyId || !bimester || bimester.is_closed) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const { error: updateError } = await db.from('evaluations').update({ competency_id: evaluationCompetencyId }).eq('id', evaluation.id);
+      if (updateError) throw updateError;
+      const { data, error: loadError } = await db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id,competency_id').eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date');
+      if (loadError) throw loadError;
+      setEvaluations((data || []) as Evaluation[]);
+      setNotice('La competencia de la evaluación fue actualizada.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo asignar la competencia.'); }
+    finally { setSaving(false); }
+  }
+
   async function saveCompetencyWeights() {
     if (!db || !isAdmin || !assignment || !bimester || bimester.is_closed) return;
     const active = competencies.filter((item) => item.active);
@@ -321,6 +335,9 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       const ids = reportEvaluations.map((e) => e.id);
       const { data, error:err } = await db.from('student_grades').select('enrollment_id,evaluation_id,score').in('evaluation_id',ids);
       if (err) throw err;
+      const { data: finalAverageRows, error: averageError } = await db.from('bimester_averages').select('enrollment_id,course_id,average,status').eq('bimester_id',bimester.id);
+      if (averageError) throw averageError;
+      const finalAverageMap = new Map((finalAverageRows || []).map((row:any) => [row.enrollment_id + ':' + row.course_id, row]));
       const reportRoster = isParent ? students : isAdmin ? students : students.filter((s) => assignments.some((a) => a.grade_id === s.grade_id && a.section_id === s.section_id));
       const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
       doc.setFontSize(15); doc.text('I.E.P. ELIAB - REPORTE GENERAL DE CALIFICACIONES',14,14);
@@ -337,8 +354,8 @@ export const GradesView: React.FC<Props> = ({ role }) => {
             const grade = studentGrades.find((g:any) => g.evaluation_id === ev.id);
             return ev.category + ' - ' + ev.title + ': ' + (grade ? Number(grade.score).toFixed(2) : '—');
           });
-          const numeric = courseEvals.map((ev) => studentGrades.find((g:any) => g.evaluation_id === ev.id)).filter(Boolean).map((g:any) => Number(g.score));
-          const average = numeric.length === courseEvals.length && numeric.length ? (numeric.reduce((a,b) => a+b,0)/numeric.length).toFixed(2) : 'Pendiente';
+          const storedAverage:any = finalAverageMap.get(student.enrollment_id + ':' + courseId);
+          const average = storedAverage?.status === 'calculado' && storedAverage.average !== null ? Number(storedAverage.average).toFixed(2) : 'Pendiente';
           const courseName = courseNames.get(courseId) || assignments.find((a) => a.course_id === courseId)?.course_name || 'Curso';
           rows.push([student.grade_name,student.student_name,courseName,details.join('\n'),average]);
         }
@@ -393,6 +410,17 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       <label className="text-sm font-medium text-slate-700 sm:col-span-2">Nombre<input value={title} onChange={(e)=>setTitle(e.target.value)} placeholder="Ej. Práctica 1" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
       <label className="text-sm font-medium text-slate-700">Fecha<input type="date" min={bimester?.start_date} max={bimester?.end_date} value={date} onChange={(e)=>setDate(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
       <div className="sm:col-span-4"><button type="button" disabled={saving || !title.trim() || !evaluationCompetencyId} onClick={()=>void addEvaluation()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Agregar evaluación</button></div>
+    </section>}
+    {evaluation && isAdmin && !bimester?.is_closed && <section className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+      <p className="text-sm font-semibold text-amber-900">Competencia asignada a la evaluación</p>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <select value={evaluationCompetencyId} onChange={(event)=>setEvaluationCompetencyId(event.target.value)} className="min-h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm">
+          <option value="">Seleccionar competencia</option>
+          {competencies.filter((item)=>item.active).map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+        <button type="button" disabled={saving || !evaluationCompetencyId || evaluation.competency_id===evaluationCompetencyId} onClick={()=>void assignSelectedEvaluationCompetency()} className="min-h-10 rounded-lg border border-amber-300 bg-white px-4 text-sm font-semibold text-amber-900 disabled:opacity-50">Asignar / corregir</button>
+      </div>
+      {!evaluation.competency_id && <p className="text-xs text-amber-800">Esta evaluación es anterior al sistema de competencias. Asígnale una competencia antes de cerrar el bimestre.</p>}
     </section>}
     {evaluation && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h2 className="font-bold text-slate-900">{evaluation.category+' · '+evaluation.title}</h2><p className="text-xs text-slate-500">{roster.length} alumno(s)</p></div>{!isParent && !bimester?.is_closed && <button type="button" disabled={saving} onClick={()=>void saveScores()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">{saving?'Guardando...':'Guardar notas'}</button>}</div>
