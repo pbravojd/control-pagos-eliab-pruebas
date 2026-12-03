@@ -15,7 +15,7 @@ import {
 } from '../lib/constants';
 import { downloadReceiptPng, formatReceiptNumber } from '../lib/receiptImage';
 import { PaymentReceiptModal } from './PaymentReceiptModal';
-import type { Grade, Payment, Student } from '../types';
+import type { Grade, Payment, Student, StudentObligation, SchoolYear } from '../types';
 
 interface PaymentsQueryViewProps {
   canManagePayments: boolean;
@@ -23,6 +23,8 @@ interface PaymentsQueryViewProps {
   grades: Grade[];
   students: Student[];
   payments: Payment[];
+  obligations: StudentObligation[];
+  schoolYears: SchoolYear[];
   onAnnulPayment: (id: string, reason: string) => Promise<void>;
 }
 
@@ -32,6 +34,8 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
   grades,
   students,
   payments,
+  obligations,
+  schoolYears,
   onAnnulPayment,
 }) => {
   const current = getCurrentPeruMonthYear();
@@ -143,6 +147,13 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
   if (isParent) {
     const selectedStudent = students.find((student) => student.id === selectedStudentId) ?? null;
     const parentPayments = payments.filter((payment) => payment.student_id === selectedStudentId);
+    const parentObligations = obligations
+      .filter((obligation) => obligation.student_id === selectedStudentId)
+      .sort((a, b) => {
+        const yearA = schoolYears.find((item) => item.id === a.school_year_id)?.year ?? 0;
+        const yearB = schoolYears.find((item) => item.id === b.school_year_id)?.year ?? 0;
+        return yearA - yearB || (a.period_month ?? 0) - (b.period_month ?? 0);
+      });
     const parentTotal = parentPayments
       .filter((payment) => !isPaymentAnnulled(payment.status))
       .reduce((sum, payment) => sum + Number(payment.amount), 0);
@@ -198,6 +209,41 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
                 <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{parentPayments.length}</p>
                 <p className="mt-1 text-xs text-slate-500">Incluye registros anulados identificados como tales.</p>
               </div>
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="mb-4">
+                <h2 className="font-bold text-slate-900">Estado de pagos</h2>
+                <p className="mt-1 text-xs text-slate-500">Los conceptos pagados aparecen sombreados en verde. Los pendientes permanecen sin sombreado.</p>
+              </div>
+              {parentObligations.length === 0 ? (
+                <p className="py-5 text-center text-sm text-slate-500">Todavía no hay conceptos de pago generados para este estudiante.</p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                  {parentObligations.map((obligation) => {
+                    const paid = obligation.status === 'pagado';
+                    const exonerated = obligation.status === 'exonerado';
+                    const yearLabel = schoolYears.find((item) => item.id === obligation.school_year_id)?.year;
+                    const conceptLabel = obligation.concept === 'Pensiones'
+                      ? MONTHS_ES[(obligation.period_month ?? 1) - 1] ?? 'Pensión'
+                      : obligation.concept;
+                    return (
+                      <article
+                        key={obligation.id}
+                        className={`rounded-xl border p-3 ${paid ? 'border-emerald-300 bg-emerald-50' : exonerated ? 'border-slate-200 bg-slate-50' : 'border-slate-200 bg-white'}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-slate-800">{conceptLabel}</p>
+                          {paid ? <span className="text-xs font-bold text-emerald-700">Pagado</span> : exonerated ? <span className="text-xs font-bold text-slate-600">Exonerado</span> : <span className="text-xs font-semibold text-amber-700">Pendiente</span>}
+                        </div>
+                        <p className="mt-2 text-base font-bold tabular-nums text-slate-900">{formatSoles(obligation.amount_total)}</p>
+                        {yearLabel && <p className="mt-1 text-xs text-slate-500">{yearLabel}</p>}
+                        {obligation.status === 'parcial' && <p className="mt-1 text-xs text-amber-700">Abonado: {formatSoles(obligation.amount_paid)} · Saldo: {formatSoles(obligation.balance_due)}</p>}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </section>
 
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
