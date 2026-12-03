@@ -216,7 +216,7 @@ export const AttendanceView: React.FC = () => {
           <select value={gradeFilter} onChange={(event) => setGradeFilter(event.target.value)}
             className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
             <option value="all">Todos los grados</option>
-            {grades.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            {grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
           </select>
         </label>
       </section>
