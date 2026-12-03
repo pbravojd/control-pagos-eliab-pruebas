@@ -225,7 +225,7 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
                     const exonerated = obligation.status === 'exonerado';
                     const yearLabel = schoolYears.find((item) => item.id === obligation.school_year_id)?.year;
                     const conceptLabel = obligation.concept === 'Pensiones'
-                      ? MONTHS_ES[(obligation.period_month ?? 1) - 1] ?? 'Pensión'
+                      ? MONTHS_ES.find((month) => month.value === (obligation.period_month ?? 1))?.label ?? 'Pensión'
                       : obligation.concept;
                     return (
                       <article
