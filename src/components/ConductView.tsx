@@ -70,6 +70,8 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
   const [editingType, setEditingType] = useState(false);
   const [annullingIncident, setAnnullingIncident] = useState<string | null>(null);
   const [annulmentReason, setAnnulmentReason] = useState('');
+  const [showCatalog, setShowCatalog] = useState(false);
+  const [showIncidentForm, setShowIncidentForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -433,7 +435,10 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
             </form>
           )}
 
-          <div className="mt-4 divide-y divide-slate-100">
+          <button type="button" onClick={() => setShowCatalog((value) => !value)} className="mt-4 flex min-h-10 w-full items-center justify-between rounded-lg border border-slate-200 px-3 text-left text-sm font-medium text-slate-700">
+            <span>{showCatalog ? 'Ocultar catálogo' : `Ver catálogo (${catalog.length})`}</span><span>{showCatalog ? 'Ocultar' : 'Mostrar'}</span>
+          </button>
+          {showCatalog && <div className="mt-2 divide-y divide-slate-100">
             {catalog.length === 0 ? (
               <p className="py-4 text-sm text-slate-500">El catálogo está vacío. Agrega las incidencias y define sus descuentos para habilitar el registro.</p>
             ) : catalog.map((item) => (
@@ -449,16 +454,20 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
                     active: item.active,
                   });
                   setEditingType(true);
+                  setShowCatalog(true);
                 }} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700">Editar</button>
               </div>
             ))}
-          </div>
+          </div>}
         </section>
       )}
 
       {!isParent && (
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
-        <h2 className="font-bold text-slate-900">Registrar incidencia</h2>
+      <section className="space-y-3">
+        <button type="button" onClick={() => setShowIncidentForm((value) => !value)} className="flex min-h-11 w-full items-center justify-between rounded-xl bg-[#003B82] px-4 text-left text-sm font-semibold text-white">
+          <span>Registrar incidencia</span><span>{showIncidentForm ? 'Cerrar' : '＋ Registrar'}</span>
+        </button>
+        {showIncidentForm && <div className="rounded-2xl border border-slate-200 bg-white p-5">
         {selectedBimester?.is_closed ? (
           <p className="mt-2 text-sm text-amber-800">El bimestre está cerrado. No se permiten nuevos registros.</p>
         ) : activeTypes.length === 0 ? (
@@ -498,6 +507,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
             </div>
           </form>
         )}
+        </div>}
       </section>
       )}
 
