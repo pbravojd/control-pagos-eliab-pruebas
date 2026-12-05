@@ -124,11 +124,12 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-red-50 hover:text-red-700"
+                className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
                 title="Cerrar sesión"
                 aria-label="Cerrar sesión"
               >
                 <LogOut className="h-4 w-4" />
+                <span>Cerrar sesión</span>
               </button>
             </div>
           )}
@@ -158,11 +159,12 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
             <button
               type="button"
               onClick={onSignOut}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-700"
               aria-label="Cerrar sesión"
               title="Cerrar sesión"
             >
               <LogOut className="h-4 w-4" />
+              <span>Salir</span>
             </button>
           )}
         </div>
