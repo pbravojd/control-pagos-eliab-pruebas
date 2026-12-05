@@ -40,6 +40,7 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
 }) => {
   const current = getCurrentPeruMonthYear();
   const [searchQuery, setSearchQuery] = useState('');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [gradeFilter, setGradeFilter] = useState('all');
   const [conceptFilter, setConceptFilter] = useState('all');
   const [monthFilter, setMonthFilter] = useState<string>('all');
@@ -351,103 +352,113 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
           />
         </div>
 
-        <select
-          aria-label="Filtrar por grado"
-          value={gradeFilter}
-          onChange={(e) => setGradeFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-        >
-          <option value="all">Todos los grados</option>
-          {orderedLevels.map((level) => {
-            const levelGrades = grades.filter((g) => getGradeLevelName(g) === level);
-            if (levelGrades.length === 0) return null;
-            return (
-              <optgroup key={level} label={level}>
-                {levelGrades.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </optgroup>
-            );
-          })}
-          {grades
-            .filter((g) => !getGradeLevelName(g))
-            .map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-        </select>
-
-        <select
-          aria-label="Filtrar por concepto"
-          value={conceptFilter}
-          onChange={(e) => setConceptFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-        >
-          <option value="all">Todos los conceptos</option>
-          {OBLIGATION_CONCEPTS.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Filtrar por mes"
-          value={monthFilter}
-          onChange={(e) => setMonthFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-        >
-          <option value="all">Todos los meses</option>
-          {MONTHS_ES.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Filtrar por año"
-          value={yearFilter}
-          onChange={(e) => setYearFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 tabular-nums focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-        >
-          <option value="all">Todos los años</option>
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-
-        <div className="grid grid-cols-2 gap-2 lg:col-span-1">
-          <select
-            aria-label="Filtrar por método"
-            value={methodFilter}
-            onChange={(e) => setMethodFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-          >
-            <option value="all">Método</option>
-            {PAYMENT_METHODS.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filtrar por estado"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'all' | 'activo' | 'anulado')}
-            className="rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-          >
-            <option value="all">Estado</option>
-            <option value="activo">Activos</option>
-            <option value="anulado">Anulados</option>
-          </select>
+        <div className="flex items-center justify-between sm:col-span-2 lg:col-span-5">
+          <p className="text-xs text-slate-500">Filtros adicionales</p>
+          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-[#003B82] hover:bg-slate-50">
+            {showMoreFilters ? 'Ocultar filtros' : 'Más filtros'}
+          </button>
         </div>
+        {showMoreFilters && (
+          <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-7 lg:grid-cols-5">
+                    <select
+                      aria-label="Filtrar por grado"
+                      value={gradeFilter}
+                      onChange={(e) => setGradeFilter(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                    >
+                      <option value="all">Todos los grados</option>
+                      {orderedLevels.map((level) => {
+                        const levelGrades = grades.filter((g) => getGradeLevelName(g) === level);
+                        if (levelGrades.length === 0) return null;
+                        return (
+                          <optgroup key={level} label={level}>
+                            {levelGrades.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        );
+                      })}
+                      {grades
+                        .filter((g) => !getGradeLevelName(g))
+                        .map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                    </select>
+            
+                    <select
+                      aria-label="Filtrar por concepto"
+                      value={conceptFilter}
+                      onChange={(e) => setConceptFilter(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                    >
+                      <option value="all">Todos los conceptos</option>
+                      {OBLIGATION_CONCEPTS.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+            
+                    <select
+                      aria-label="Filtrar por mes"
+                      value={monthFilter}
+                      onChange={(e) => setMonthFilter(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                    >
+                      <option value="all">Todos los meses</option>
+                      {MONTHS_ES.map((m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+            
+                    <select
+                      aria-label="Filtrar por año"
+                      value={yearFilter}
+                      onChange={(e) => setYearFilter(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 tabular-nums focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                    >
+                      <option value="all">Todos los años</option>
+                      {years.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
+            
+                    <div className="grid grid-cols-2 gap-2 lg:col-span-1">
+                      <select
+                        aria-label="Filtrar por método"
+                        value={methodFilter}
+                        onChange={(e) => setMethodFilter(e.target.value)}
+                        className="rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                      >
+                        <option value="all">Método</option>
+                        {PAYMENT_METHODS.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+            
+                      <select
+                        aria-label="Filtrar por estado"
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value as 'all' | 'activo' | 'anulado')}
+                        className="rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-sm text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                      >
+                        <option value="all">Estado</option>
+                        <option value="activo">Activos</option>
+                        <option value="anulado">Anulados</option>
+                      </select>
+                    </div>
+          </div>
+        )}
       </div>
 
       {/* Results Table */}
