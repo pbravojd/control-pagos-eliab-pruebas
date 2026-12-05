@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
@@ -59,6 +59,19 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   children,
 }) => {
   const visibleNavItems = NAV_ITEMS.filter((item) => canAccessView(userRole, item.id));
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const primaryMobileIds: AppView[] = ['dashboard', 'register-payment', 'attendance'];
+  const primaryMobileItems = visibleNavItems.filter((item) => primaryMobileIds.includes(item.id));
+  const secondaryMobileItems = visibleNavItems.filter((item) => !primaryMobileIds.includes(item.id));
+  const managementIds: AppView[] = ['students', 'attendance', 'grades', 'conduct', 'course-assignments'];
+  const financeIds: AppView[] = ['register-payment', 'payments', 'pending', 'reports', 'parent-access'];
+  const managementItems = visibleNavItems.filter((item) => managementIds.includes(item.id));
+  const financeItems = visibleNavItems.filter((item) => financeIds.includes(item.id));
+  const renderNavItem = (item: typeof NAV_ITEMS[number]) => {
+    const Icon = item.icon;
+    const active = currentView === item.id;
+    return <button key={item.id} type="button" onClick={() => { onNavigate(item.id); setMobileMoreOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition-colors min-h-[44px] ${active ? 'bg-[#CCFBF1] text-[#0F766E] shadow-sm' : 'bg-white text-slate-700 hover:bg-slate-50 hover:text-[#0F766E]'}`}><Icon className={`h-5 w-5 shrink-0 ${active ? 'text-[#0F766E]' : 'text-[#0D9488]'}`} /><span className="truncate">{item.label}</span></button>;
+  };
 
   return (
     <div className="relative min-h-screen bg-[#F5F7FA] text-slate-900">
@@ -78,30 +91,11 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1.5 px-3 py-5" aria-label="Navegación principal">
-          {visibleNavItems.map((item) => {
-            const Icon = item.icon;
-            const active = currentView === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigate(item.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-sm font-semibold transition-colors min-h-[46px] ${
-                  active
-                    ? 'bg-[#CCFBF1] text-[#0F766E] shadow-sm'
-                    : 'bg-white text-slate-700 hover:text-[#0F766E]'
-                }`}
-              >
-                <Icon
-                  className={`h-5 w-5 shrink-0 ${active ? 'text-[#0F766E]' : 'text-[#0D9488]'}`}
-                />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5" aria-label="Navegación principal">
+          {visibleNavItems.some((item) => item.id === 'dashboard') && <section className="space-y-1.5"><p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Principal</p>{visibleNavItems.filter((item) => item.id === 'dashboard').map(renderNavItem)}</section>}
+          {managementItems.length > 0 && <section className="space-y-1.5"><p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Gestión académica</p>{managementItems.map(renderNavItem)}</section>}
+          {financeItems.length > 0 && <section className="space-y-1.5"><p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Pagos y administración</p>{financeItems.map(renderNavItem)}</section>}
         </nav>
-
         <div className="space-y-3 border-t border-slate-200 p-4">
           <div className="flex flex-col gap-2">
             <PWAInstallButton />
@@ -174,29 +168,10 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav
-        aria-label="Navegación móvil"
-        className="no-print fixed bottom-0 left-0 right-0 z-40 grid h-16 grid-flow-col auto-cols-fr items-center border-t border-slate-200 bg-white/95 backdrop-blur-md lg:hidden"
-      >
-        {visibleNavItems.map((item) => {
-          const Icon = item.icon;
-          const active = currentView === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.id)}
-              className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-lg px-1 transition-colors ${
-                active ? 'bg-[#CCFBF1] text-[#0F766E]' : 'bg-white text-slate-500'
-              }`}
-            >
-              <Icon className={`h-5 w-5 ${active ? 'text-[#0F766E]' : ''}`} />
-              <span className="text-[10px] font-semibold leading-none tracking-tight">
-                {item.mobileLabel}
-              </span>
-            </button>
-          );
-        })}
+      {mobileMoreOpen && <div className="no-print fixed inset-x-3 bottom-[4.5rem] z-50 max-h-[65vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-xl lg:hidden"><div className="mb-2 flex items-center justify-between px-2"><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Más opciones</p><button type="button" onClick={() => setMobileMoreOpen(false)} className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500">Cerrar</button></div><div className="space-y-1">{secondaryMobileItems.map(renderNavItem)}</div></div>}
+      <nav aria-label="Navegación móvil" className="no-print fixed bottom-0 left-0 right-0 z-40 grid h-16 grid-cols-4 items-center border-t border-slate-200 bg-white/95 px-2 backdrop-blur-md lg:hidden">
+        {primaryMobileItems.map((item) => { const Icon = item.icon; const active = currentView === item.id; return <button key={item.id} type="button" onClick={() => { onNavigate(item.id); setMobileMoreOpen(false); }} className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-lg px-1 ${active ? "bg-[#CCFBF1] text-[#0F766E]" : "bg-white text-slate-500"}`}><Icon className="h-5 w-5" /><span className="text-[10px] font-semibold leading-none">{item.mobileLabel}</span></button>; })}
+        <button type="button" onClick={() => setMobileMoreOpen((open) => !open)} aria-expanded={mobileMoreOpen} className={`flex h-full flex-col items-center justify-center gap-0.5 rounded-lg px-1 ${mobileMoreOpen || secondaryMobileItems.some((item) => item.id === currentView) ? "bg-[#CCFBF1] text-[#0F766E]" : "text-slate-500"}`}><Users className="h-5 w-5" /><span className="text-[10px] font-semibold leading-none">Más</span></button>
       </nav>
     </div>
   );
