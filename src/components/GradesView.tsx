@@ -48,8 +48,8 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const [notice, setNotice] = useState('');
   const bimester = bimesters.find((b) => b.id === bimesterId) || null;
   const assignment = assignments.find((a) => a.id === assignmentId) || null;
-  const courseOptions = Array.from(new Map(assignments.map((item) => [item.course_id, { id: item.course_id, name: item.course_name }])).values()).sort((a,b) => a.name.localeCompare(b.name, 'es'));
-  const gradeOptions = Array.from(new Map(assignments.filter((item) => !courseFilter || item.course_id === courseFilter).map((item) => [item.grade_id, { id: item.grade_id, name: item.grade_name }])).values()).sort((a,b) => a.name.localeCompare(b.name, 'es'));
+  const courseOptions = Array.from(new Map(assignments.map((item) => [item.course_id, { id: item.course_id, name: item.course_name }] as const)).values()).sort((a,b) => a.name.localeCompare(b.name, 'es'));
+  const gradeOptions = Array.from(new Map(assignments.filter((item) => !courseFilter || item.course_id === courseFilter).map((item) => [item.grade_id, { id: item.grade_id, name: item.grade_name }] as const)).values()).sort((a,b) => a.name.localeCompare(b.name, 'es'));
   const sectionOptions = assignments.filter((item) => item.course_id === courseFilter && item.grade_id === gradeFilter);
   const evaluation = evaluations.find((e) => e.id === evaluationId) || null;
   const competencyWeightTotal = competencies.filter((item) => item.active).reduce((sum,item) => sum + (Number(competencyWeights[item.id]) || 0), 0);
