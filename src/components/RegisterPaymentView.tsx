@@ -73,7 +73,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
   );
   const [selectedLevel, setSelectedLevel] = useState<string>(() => {
     const initialGrade = grades.find((grade) => grade.id === (prefill?.gradeId ?? grades[0]?.id));
-    return getGradeLevelName(initialGrade ?? null) || getOrderedLevels(grades)[0] || '';
+    return (initialGrade ? getGradeLevelName(initialGrade) : '') || getOrderedLevels(grades)[0] || '';
   });
   const [selectedStudentId, setSelectedStudentId] = useState<string>(prefill?.studentId ?? '');
   const [selectedObligationId, setSelectedObligationId] = useState<string>(
