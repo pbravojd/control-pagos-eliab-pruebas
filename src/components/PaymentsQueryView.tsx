@@ -326,7 +326,7 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">Consulta de pagos</h2>
           <p className="mt-1 text-sm text-slate-600">
-            Busca pagos por alumno, grado, concepto, mes, método o estado. Los pagos anulados se conservan con su motivo.
+            Busca por alumno o número de operación. Usa «Más filtros» para afinar la consulta. Los pagos anulados conservan su motivo.
           </p>
         </div>
         <div className="text-left sm:text-right">
