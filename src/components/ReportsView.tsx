@@ -45,6 +45,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [selectedYear, setSelectedYear] = useState<number>(current.year);
   const [conceptFilter, setConceptFilter] = useState<string>('all');
   const [levelFilter, setLevelFilter] = useState<string>('all');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const years = useMemo(() => {
     const list = [current.year - 1, current.year, current.year + 1];
@@ -268,33 +269,40 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           ))}
         </select>
 
-        <select
-          aria-label="Concepto del reporte"
-          value={conceptFilter}
-          onChange={(e) => setConceptFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-        >
-          <option value="all">Todos los conceptos</option>
-          {OBLIGATION_CONCEPTS.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Nivel educativo"
-          value={levelFilter}
-          onChange={(e) => setLevelFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-        >
-          <option value="all">Todos los niveles</option>
-          {orderedLevels.map((l) => (
-            <option key={l} value={l}>
-              {l}
-            </option>
-          ))}
-        </select>
+        <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-semibold text-[#003B82] hover:bg-slate-50 min-h-[44px]">
+          {showMoreFilters ? 'Ocultar filtros' : 'Más filtros'}
+        </button>
+        {showMoreFilters && (
+          <div className="flex flex-wrap gap-3 w-full">
+                    <select
+                      aria-label="Concepto del reporte"
+                      value={conceptFilter}
+                      onChange={(e) => setConceptFilter(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                    >
+                      <option value="all">Todos los conceptos</option>
+                      {OBLIGATION_CONCEPTS.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+            
+                    <select
+                      aria-label="Nivel educativo"
+                      value={levelFilter}
+                      onChange={(e) => setLevelFilter(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                    >
+                      <option value="all">Todos los niveles</option>
+                      {orderedLevels.map((l) => (
+                        <option key={l} value={l}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+          </div>
+        )}
       </div>
 
       {/* Summary Totals Strip */}
