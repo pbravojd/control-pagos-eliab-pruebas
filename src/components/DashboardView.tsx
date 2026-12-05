@@ -21,10 +21,9 @@ import {
   isObligationPaid,
   isPaymentAnnulled,
   isPensionConcept,
-  isObligationExonerated,
   peruLocalToIso,
 } from '../lib/constants';
-import type { AppView, Grade, Payment, PaymentMethod, SchoolYear, Student, StudentObligation, UserRole } from '../types';
+import type { AppView, Grade, Payment, PaymentMethod, Student, StudentObligation, UserRole } from '../types';
 
 interface DashboardViewProps {
   userRole: UserRole;
