@@ -37,8 +37,6 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
   const [academicGrades, setAcademicGrades] = useState<AcademicGrade[]>([]);
-  const [levelFilter, setLevelFilter] = useState('');
-  const [gradeFilter, setGradeFilter] = useState('all');
   const [bimesterId, setBimesterId] = useState('');
   const [schoolYearId, setSchoolYearId] = useState('');
   const [monthClosed, setMonthClosed] = useState(false);
@@ -73,10 +71,6 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         setBimesters(periods);
         setRoster(students);
         setAcademicGrades(gradeCatalog);
-        const firstAssignedGrade = gradeCatalog.find((grade) =>
-          students.some((student) => student.grade_id === grade.id)
-        );
-        setLevelFilter(firstAssignedGrade?.level_name ?? gradeCatalog[0]?.level_name ?? '');
         if (periods.length === 0) {
           setError('El año escolar activo todavía no tiene bimestres configurados.');
           return;
@@ -91,6 +85,7 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
             ? today
             : preferred.start_date
         );
+        if (students[0]) setClassroomFilter(`${students[0].grade_id}:${students[0].section_id}`);
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'No se pudo cargar asistencia.');
       } finally {
@@ -147,45 +142,28 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   }, [schoolYearId, attendanceDate]);
 
   const gradeById = useMemo(() => new Map(academicGrades.map((grade) => [grade.id, grade])), [academicGrades]);
-  const availableLevels = useMemo(() => {
-    const seen = new Set<string>();
-    return academicGrades.filter((grade) => {
-      if (!grade.level_name || seen.has(grade.level_name)) return false;
-      seen.add(grade.level_name);
-      return true;
-    });
-  }, [academicGrades]);
-  const availableGrades = useMemo(
-    () => academicGrades.filter((grade) => !levelFilter || grade.level_name === levelFilter),
-    [academicGrades, levelFilter]
-  );
   const classrooms = useMemo(() => {
     const unique = new Map<string, { id: string; grade_id: string; section_id: string; label: string; grade_name: string; section_name: string }>();
     roster.forEach((student) => {
       const grade = gradeById.get(student.grade_id);
-      if (levelFilter && grade?.level_name !== levelFilter) return;
-      if (gradeFilter !== 'all' && student.grade_id !== gradeFilter) return;
       const id = `${student.grade_id}:${student.section_id}`;
       if (!unique.has(id)) unique.set(id, {
         id, grade_id: student.grade_id, section_id: student.section_id,
-        label: `${student.grade_name} · ${student.section_name}`,
+        label: `${grade?.level_name ? grade.level_name + ' · ' : ''}${student.grade_name} · ${student.section_name}`,
         grade_name: student.grade_name, section_name: student.section_name,
       });
     });
     return Array.from(unique.values()).sort((a, b) =>
+      (gradeById.get(a.grade_id)?.level_order ?? 99) - (gradeById.get(b.grade_id)?.level_order ?? 99) ||
       (gradeById.get(a.grade_id)?.sort_order ?? 99) - (gradeById.get(b.grade_id)?.sort_order ?? 99) ||
       a.grade_name.localeCompare(b.grade_name, 'es') || a.section_name.localeCompare(b.section_name, 'es')
     );
-  }, [roster, gradeById, levelFilter, gradeFilter]);
+  }, [roster, gradeById]);
   const selectedClassroom = classrooms.find((item) => item.id === classroomFilter) ?? null;
   const visibleRoster = useMemo(
-    () => roster.filter((item) => {
-      const grade = gradeById.get(item.grade_id);
-      return (!levelFilter || grade?.level_name === levelFilter) &&
-        (gradeFilter === 'all' || item.grade_id === gradeFilter) &&
-        (classroomFilter === 'all' || `${item.grade_id}:${item.section_id}` === classroomFilter);
-    }).sort((a, b) => a.student_name.localeCompare(b.student_name, 'es')),
-    [roster, gradeById, levelFilter, gradeFilter, classroomFilter]
+    () => roster.filter((item) => classroomFilter === 'all' || `${item.grade_id}:${item.section_id}` === classroomFilter)
+      .sort((a, b) => a.student_name.localeCompare(b.student_name, 'es')),
+    [roster, classroomFilter]
   );
 
   const counts = useMemo(() => ({
@@ -310,28 +288,15 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>
       )}
 
-      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm font-medium text-slate-700">
-          Nivel educativo
-          <select value={levelFilter} onChange={(event) => {
-            setLevelFilter(event.target.value);
-            setGradeFilter('all');
-            setClassroomFilter('all');
-          }} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            {availableLevels.map((grade) => <option key={grade.level_name} value={grade.level_name}>{grade.level_name}</option>)}
+          Salón
+          <select value={classroomFilter} onChange={(event) => setClassroomFilter(event.target.value)}
+            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
+            {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.label}</option>)}
           </select>
         </label>
-        <label className="text-sm font-medium text-slate-700">
-          Grado / año
-          <select value={gradeFilter} onChange={(event) => {
-            setGradeFilter(event.target.value);
-            setClassroomFilter('all');
-          }} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            <option value="all">Todos los grados del nivel</option>
-            {availableGrades.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
-          </select>
-        </label>
-        <label className="text-sm font-medium text-slate-700">
+        {isAdmin && <label className="text-sm font-medium text-slate-700">
           Bimestre
           <select value={bimesterId} onChange={(event) => {
             const next = bimesters.find((item) => item.id === event.target.value);
@@ -340,21 +305,12 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
           }} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
             {bimesters.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_closed ? ' · Cerrado' : ''}</option>)}
           </select>
-        </label>
+        </label>}
         <label className="text-sm font-medium text-slate-700">
           Fecha
-          <input type="date" value={attendanceDate}
-            min={selectedBimester?.start_date} max={selectedBimester?.end_date}
+          <input type="date" value={attendanceDate} min={selectedBimester?.start_date} max={selectedBimester?.end_date}
             onChange={(event) => setAttendanceDate(event.target.value)}
             className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" />
-        </label>
-        <label className="text-sm font-medium text-slate-700">
-          Salón / sección
-          <select value={classroomFilter} onChange={(event) => setClassroomFilter(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            <option value="all">Todos los grados del nivel</option>
-            {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.label}</option>)}
-          </select>
         </label>
       </section>
 
