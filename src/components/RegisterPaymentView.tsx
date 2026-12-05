@@ -71,6 +71,10 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
   const [selectedGradeId, setSelectedGradeId] = useState<string>(
     prefill?.gradeId ?? grades[0]?.id ?? ''
   );
+  const [selectedLevel, setSelectedLevel] = useState<string>(() => {
+    const initialGrade = grades.find((grade) => grade.id === (prefill?.gradeId ?? grades[0]?.id));
+    return getGradeLevelName(initialGrade ?? null) || getOrderedLevels(grades)[0] || '';
+  });
   const [selectedStudentId, setSelectedStudentId] = useState<string>(prefill?.studentId ?? '');
   const [selectedObligationId, setSelectedObligationId] = useState<string>(
     prefill?.obligationId ?? ''
@@ -96,7 +100,11 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
   // Sync incoming prefill when navigating from Pending or Students view
   useEffect(() => {
     if (!prefill) return;
-    if (prefill.gradeId) setSelectedGradeId(prefill.gradeId);
+    if (prefill.gradeId) {
+      setSelectedGradeId(prefill.gradeId);
+      const prefilledGrade = grades.find((grade) => grade.id === prefill.gradeId);
+      if (prefilledGrade) setSelectedLevel(getGradeLevelName(prefilledGrade));
+    }
     if (prefill.studentId) {
       setSelectedStudentId(prefill.studentId);
       const studentObs = obligations.filter((o) => o.student_id === prefill.studentId);
@@ -125,7 +133,14 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
     onClearPrefill();
   }, [prefill, obligations, onClearPrefill]);
 
-  const effectiveGradeId = selectedGradeId || grades[0]?.id || '';
+  const orderedLevels = useMemo(() => getOrderedLevels(grades), [grades]);
+  const levelGrades = useMemo(
+    () => grades.filter((grade) => getGradeLevelName(grade) === selectedLevel),
+    [grades, selectedLevel]
+  );
+  const effectiveGradeId = levelGrades.some((grade) => grade.id === selectedGradeId)
+    ? selectedGradeId
+    : levelGrades[0]?.id ?? '';
 
   const gradeStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
@@ -143,7 +158,6 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
     () => grades.find((g) => g.id === effectiveGradeId) ?? null,
     [grades, effectiveGradeId]
   );
-  const orderedLevels = useMemo(() => getOrderedLevels(grades), [grades]);
 
   const studentObligations = useMemo(() => {
     if (!selectedStudent) return [];
@@ -187,8 +201,16 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
     return payments.filter((p) => p.obligation_id === selectedObligation.id);
   }, [payments, selectedObligation]);
 
+  const handleSelectLevel = (newLevel: string) => {
+    setSelectedLevel(newLevel);
+    const firstGrade = grades.find((grade) => getGradeLevelName(grade) === newLevel);
+    handleSelectGrade(firstGrade?.id ?? '');
+  };
+
   const handleSelectGrade = (newGradeId: string) => {
     setSelectedGradeId(newGradeId);
+    const nextGrade = grades.find((grade) => grade.id === newGradeId);
+    if (nextGrade) setSelectedLevel(getGradeLevelName(nextGrade));
     setSelectedStudentId('');
     setSelectedObligationId('');
     setAmount('');
@@ -353,43 +375,35 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-slate-900">Registrar pago</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Paso 1: Elige el grado. Paso 2: Toca el alumno. Paso 3: Elige la obligación (Matrícula, Cuota pedagógica o Pensiones) y registra el pago completo de la obligación.
+          Paso 1: Elige el nivel. Paso 2: Elige el grado. Paso 3: Selecciona al alumno y registra el pago de su obligación.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
         {/* Step 1 & 2: Grade + Student Selector */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-5">
-          <div>
+          <div className="space-y-3">
+            <label htmlFor="pay-level-select" className="block text-sm font-bold text-slate-900">
+              1. Selecciona el nivel educativo
+            </label>
+            <select
+              id="pay-level-select"
+              value={selectedLevel}
+              onChange={(e) => handleSelectLevel(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium text-slate-900 focus:border-[#0093B2] focus:outline-none focus:ring-2 focus:ring-[#0093B2]/20 min-h-[48px]"
+            >
+              {orderedLevels.map((level) => <option key={level} value={level}>{level}</option>)}
+            </select>
             <label htmlFor="pay-grade-select" className="block text-sm font-bold text-slate-900">
-              1. Selecciona el grado escolar
+              2. Selecciona el grado o año
             </label>
             <select
               id="pay-grade-select"
               value={effectiveGradeId}
               onChange={(e) => handleSelectGrade(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium text-slate-900 focus:border-[#0093B2] focus:outline-none focus:ring-2 focus:ring-[#0093B2]/20 min-h-[48px]"
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium text-slate-900 focus:border-[#0093B2] focus:outline-none focus:ring-2 focus:ring-[#0093B2]/20 min-h-[48px]"
             >
-              {orderedLevels.map((level) => {
-                const levelGrades = grades.filter((g) => getGradeLevelName(g) === level);
-                if (levelGrades.length === 0) return null;
-                return (
-                  <optgroup key={level} label={level}>
-                    {levelGrades.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
-              {grades
-                .filter((g) => !getGradeLevelName(g))
-                .map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
+              {levelGrades.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
             </select>
           </div>
 
