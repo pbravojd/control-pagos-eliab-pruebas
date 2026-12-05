@@ -138,6 +138,11 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
     () => grades.filter((grade) => getGradeLevelName(grade) === selectedLevel),
     [grades, selectedLevel]
   );
+
+  useEffect(() => {
+    if (!selectedLevel && orderedLevels.length > 0) setSelectedLevel(orderedLevels[0]);
+  }, [selectedLevel, orderedLevels]);
+
   const effectiveGradeId = levelGrades.some((grade) => grade.id === selectedGradeId)
     ? selectedGradeId
     : levelGrades[0]?.id ?? '';
