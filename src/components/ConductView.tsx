@@ -56,7 +56,7 @@ function makeCode(title: string, category: ConductCategory): string {
 export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
-  const [academicGrades, setAcademicGrades] = useState<Array<{id:string;name:string;sort_order:number;level_order:number}>>([]);
+  const [academicGrades, setAcademicGrades] = useState<Array<{id:string;name:string;sort_order:number;level_order:number;level_name:string}>>([]);
   const [catalog, setCatalog] = useState<ConductIncidentType[]>([]);
   const [scores, setScores] = useState<ConductScore[]>([]);
   const [incidents, setIncidents] = useState<ConductIncident[]>([]);
@@ -65,6 +65,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
   const [enrollmentId, setEnrollmentId] = useState('');
   const [typeId, setTypeId] = useState('');
   const [description, setDescription] = useState('');
+  const [levelFilter, setLevelFilter] = useState('');
   const [gradeFilter, setGradeFilter] = useState('all');
   const [typeForm, setTypeForm] = useState(emptyTypeForm);
   const [editingType, setEditingType] = useState(false);
@@ -105,7 +106,11 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
         if (!active) return;
         setBimesters(periods);
         setRoster(students);
-        setAcademicGrades(isAdmin ? gradeCatalog : gradeCatalog.filter((grade) => students.some((student) => student.grade_id === grade.id)));
+        const visibleGradeCatalog = isAdmin ? gradeCatalog : gradeCatalog.filter((grade) => students.some((student) => student.grade_id === grade.id));
+        setAcademicGrades(visibleGradeCatalog);
+        const firstAssignedGrade = visibleGradeCatalog.find((grade) => students.some((student) => student.grade_id === grade.id));
+        setLevelFilter(firstAssignedGrade?.level_name ?? '');
+        setGradeFilter('all');
         setCatalog(types);
         if (periods.length === 0) {
           setError('El año escolar activo todavía no tiene bimestres configurados.');
@@ -155,10 +160,21 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
   }, [bimesterId]);
 
   const grades = academicGrades;
+  const availableLevels = useMemo(() => {
+    const seen = new Set<string>();
+    return grades.filter((grade) => roster.some((student) => student.grade_id === grade.id))
+      .filter((grade) => {
+        if (!grade.level_name || seen.has(grade.level_name)) return false;
+        seen.add(grade.level_name);
+        return true;
+      });
+  }, [grades, roster]);
+  const levelGrades = grades.filter((grade) => grade.level_name === levelFilter);
   const visibleRoster = useMemo(
     () => roster.filter((item) => isParent
       ? item.enrollment_id === enrollmentId
-      : gradeFilter === 'all' || item.grade_id === gradeFilter)
+      : (!levelFilter || academicGrades.find((grade) => grade.id === item.grade_id)?.level_name === levelFilter) &&
+        (gradeFilter === 'all' || item.grade_id === gradeFilter))
       .sort((a, b) => {
         const gradeA = academicGrades.find((grade) => grade.id === a.grade_id);
         const gradeB = academicGrades.find((grade) => grade.id === b.grade_id);
@@ -166,7 +182,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
           (gradeA?.sort_order ?? 99) - (gradeB?.sort_order ?? 99) ||
           a.student_name.localeCompare(b.student_name, 'es');
       }),
-    [roster, gradeFilter, academicGrades, isParent, enrollmentId]
+    [roster, gradeFilter, levelFilter, academicGrades, isParent, enrollmentId]
   );
   const scoreMap = useMemo(
     () => new Map(scores.map((item) => [item.enrollment_id, item])),
@@ -362,14 +378,26 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
             </select>
           </label>
         ) : (
-          <label className="text-sm font-medium text-slate-700">
-            Grado
-            <select value={gradeFilter} onChange={(event) => setGradeFilter(event.target.value)}
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-              <option value="all">Todos los grados</option>
-              {grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
-            </select>
-          </label>
+          <>
+            <label className="text-sm font-medium text-slate-700">
+              Nivel educativo
+              <select value={levelFilter} onChange={(event) => {
+                setLevelFilter(event.target.value);
+                setGradeFilter('all');
+                setEnrollmentId('');
+              }} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
+                {availableLevels.map((level) => <option key={level.level_name} value={level.level_name}>{level.level_name}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Grado / año
+              <select value={gradeFilter} onChange={(event) => setGradeFilter(event.target.value)}
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
+                <option value="all">Todos los grados del nivel</option>
+                {levelGrades.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
+              </select>
+            </label>
+          </>
         )}
       </section>
 
