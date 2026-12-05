@@ -46,6 +46,8 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [showCompetencySettings, setShowCompetencySettings] = useState(false);
+  const [showEvaluationForm, setShowEvaluationForm] = useState(false);
   const bimester = bimesters.find((b) => b.id === bimesterId) || null;
   const assignment = assignments.find((a) => a.id === assignmentId) || null;
   const courseOptions = Array.from(new Map(assignments.map((item) => [item.course_id, { id: item.course_id, name: item.course_name }] as const)).values()).sort((a,b) => a.name.localeCompare(b.name, 'es'));
@@ -202,6 +204,16 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     ? evaluations.filter((e) => students.some((s) => s.grade_id === e.grade_id && s.section_id === e.section_id))
     : isAdmin ? evaluations : evaluations.filter((e) => assignments.some((a) => a.id === e.teacher_assignment_id)),
     [evaluations,students,isAdmin,isParent,assignments]);
+  
+  useEffect(() => {
+    if (!activeEvaluations.length) {
+      setEvaluationId('');
+      return;
+    }
+    if (!activeEvaluations.some((item) => item.id === evaluationId)) {
+      setEvaluationId(activeEvaluations[0].id);
+    }
+  }, [activeEvaluations, evaluationId]);
 
   const roster = useMemo(() => isParent ? students : students.filter((s) => assignment && s.grade_id === assignment.grade_id && s.section_id === assignment.section_id), [students,assignment,isParent]);
 
@@ -530,7 +542,11 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         ? <button type="button" disabled={saving} onClick={()=>void changeBimesterStatus('reopen')} className="min-h-10 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 disabled:opacity-50">Reabrir bimestre</button>
         : <button type="button" disabled={saving || assignments.length === 0} onClick={()=>void changeBimesterStatus('close')} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Cerrar bimestre</button>}
     </section>}
-    {assignment && bimester && !isParent && <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+    {isAdmin && assignment && bimester && <div className="space-y-3">
+      <button type="button" onClick={() => setShowCompetencySettings((value) => !value)} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-left text-sm font-semibold text-slate-700">
+        <span>Configuración de competencias y porcentajes</span><span>{showCompetencySettings ? 'Ocultar' : 'Configurar'}</span>
+      </button>
+      {showCompetencySettings && <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
       <div>
         <h2 className="font-bold text-slate-900">Competencias y ponderaciones</h2>
         <p className="mt-1 text-xs text-slate-500">Configura las competencias del curso y sus porcentajes para el bimestre seleccionado. El promedio del curso se calcula ponderando el promedio de cada competencia.</p>
@@ -551,13 +567,19 @@ export const GradesView: React.FC<Props> = ({ role }) => {
             {isAdmin && !bimester.is_closed && <button type="button" disabled={saving} onClick={() => void saveCompetencyWeights()} className="min-h-10 rounded-lg bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Guardar ponderaciones</button>}
           </div>
         </div>}
-    </section>}
-    {!isParent && assignment && !bimester?.is_closed && <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
+      </section>}
+    </div>}
+    {!isParent && assignment && !bimester?.is_closed && <section className="space-y-3">
+      <button type="button" onClick={() => setShowEvaluationForm((value) => !value)} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-left text-sm font-semibold text-slate-700">
+        <span>Agregar una evaluación</span><span>{showEvaluationForm ? 'Cancelar' : '＋ Agregar'}</span>
+      </button>
+      {showEvaluationForm && <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
       <label className="text-sm font-medium text-slate-700">Competencia<select value={evaluationCompetencyId} onChange={(e)=>setEvaluationCompetencyId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{competencies.filter((item)=>item.active).map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label className="text-sm font-medium text-slate-700">Categoría<select value={category} onChange={(e)=>setCategory(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3">{CATEGORIES.map((c)=><option key={c}>{c}</option>)}</select></label>
       <label className="text-sm font-medium text-slate-700 sm:col-span-2">Nombre<input value={title} onChange={(e)=>setTitle(e.target.value)} placeholder="Ej. Práctica 1" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
       <label className="text-sm font-medium text-slate-700">Fecha<input type="date" min={bimester?.start_date} max={bimester?.end_date} value={date} onChange={(e)=>setDate(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
-      <div className="sm:col-span-4"><button type="button" disabled={saving || !title.trim() || !evaluationCompetencyId} onClick={()=>void addEvaluation()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Agregar evaluación</button></div>
+      <div className="sm:col-span-2"><button type="button" disabled={saving || !title.trim() || !evaluationCompetencyId} onClick={()=>void addEvaluation()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Guardar evaluación</button></div>
+      </div>}
     </section>}
     {evaluation && isAdmin && !bimester?.is_closed && <section className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
       <p className="text-sm font-semibold text-amber-900">Competencia asignada a la evaluación</p>
