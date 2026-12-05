@@ -227,7 +227,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             Reportes por grado y mes
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Consolidado de recaudación activa y cumplimiento de {getMonthName(selectedMonth)} {selectedYear}.
+            Recaudación y cumplimiento de {getMonthName(selectedMonth)} {selectedYear}. Elige mes y año; los demás criterios están en «Más filtros».
           </p>
         </div>
 
