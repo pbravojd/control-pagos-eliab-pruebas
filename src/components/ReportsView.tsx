@@ -237,7 +237,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#003B82] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#002D66] whitespace-nowrap min-h-[44px]"
         >
           <Download className="h-4 w-4" />
-          <span>Descargar Excel (CSV)</span>
+          <span>Descargar CSV</span>
         </button>
       </div>
 
