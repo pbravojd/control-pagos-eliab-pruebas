@@ -306,7 +306,7 @@ export default function App() {
   }
 
   // If Supabase is configured, require sign-in before showing protected data
-  if (supabaseReady && !session) {
+  if (supabaseReady && (!session || (session.user.is_anonymous && userRole === null))) {
     return (
       <>
         <AuthScreen onOpenGuide={() => setGuideOpen(true)} />
@@ -383,18 +383,32 @@ export default function App() {
           </div>
         ) : (
           <>
-            {currentView === 'attendance' && <AttendanceView />}
-            {currentView === 'conduct' && <ConductView isAdmin={userRole === 'administrador'} />}
+            {currentView === 'attendance' && <AttendanceView isAdmin={userRole === 'administrador'} />}
+            {currentView === 'conduct' && <ConductView isAdmin={userRole === 'administrador'} isParent={userRole === 'padre_de_familia'} />}
             {currentView === 'grades' && userRole && <GradesView role={userRole} />}
             {currentView === 'course-assignments' && userRole === 'administrador' && <CourseAssignmentsView />}
             {currentView === 'parent-access' && userRole === 'administrador' && <ParentAccessView />}
 
             {currentView === 'dashboard' && userRole === 'docente' ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h2 className="text-xl font-bold text-slate-900">Área docente</h2>
-                <p className="mt-2 text-sm text-slate-600">
-                  Los módulos académicos se habilitarán cuando termine su integración y verificación.
-                </p>
+              <div className="space-y-6">
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900">Área docente</h1>
+                  <p className="mt-1 text-sm text-slate-600">Acceso directo a los módulos de tus secciones y cursos asignados.</p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {[
+                    { view: 'attendance' as const, title: 'Asistencias', description: 'Registra y consulta la asistencia diaria.' },
+                    { view: 'grades' as const, title: 'Calificaciones', description: 'Registra evaluaciones y notas de tus cursos.' },
+                    { view: 'conduct' as const, title: 'Incidencias', description: 'Registra incidencias y consulta el historial.' },
+                  ].map((item) => (
+                    <button key={item.view} type="button" onClick={() => setCurrentView(item.view)}
+                      className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-blue-300 hover:shadow-md">
+                      <h2 className="font-bold text-slate-900">{item.title}</h2>
+                      <p className="mt-2 text-sm text-slate-600">{item.description}</p>
+                      <span className="mt-4 inline-block text-sm font-semibold text-[#003B82]">Ingresar →</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : currentView === 'dashboard' ? (
               <DashboardView
@@ -403,6 +417,7 @@ export default function App() {
                 students={students}
                 obligations={obligations}
                 payments={payments}
+                onCreatePayment={handleCreatePayment}
                 onNavigate={setCurrentView}
                 isPreviewMode={previewMode}
                 onLoadSampleData={handleLoadSampleData}
@@ -440,9 +455,12 @@ export default function App() {
             {currentView === 'payments' && (
               <PaymentsQueryView
                 canManagePayments={userRole === 'administrador'}
+                isParent={userRole === 'padre_de_familia'}
                 grades={grades}
                 students={students}
                 payments={payments}
+                obligations={obligations}
+                schoolYears={schoolYears}
                 onAnnulPayment={handleAnnulPayment}
               />
             )}

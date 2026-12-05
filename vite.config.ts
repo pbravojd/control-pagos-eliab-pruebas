@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Control de Pensiones',
-          short_name: 'Pensiones',
-          description: 'Sistema escolar para control de pensiones, alumnos y reportes por grado.',
+          name: 'Control de Pagos',
+          short_name: 'Pagos',
+          description: 'Sistema escolar para control de pagos, alumnos, asistencias, calificaciones e incidencias.',
           theme_color: '#0F766E',
           background_color: '#F8FAFC',
           display: 'standalone',

@@ -17,7 +17,8 @@ interface StudentsViewProps {
     section_id?: string;
     parent_name?: string;
     parent_phone?: string;
-    monthly_fee?: number;
+    pension_discount_type?: 'none' | 'half' | 'full' | 'special';
+    pension_custom_amount?: number;
   }) => Promise<void>;
   onUpdateStudent: (
     id: string,
@@ -30,7 +31,8 @@ interface StudentsViewProps {
       section_id?: string;
       parent_name?: string;
       parent_phone?: string;
-      monthly_fee?: number;
+      pension_discount_type?: 'none' | 'half' | 'full' | 'special';
+    pension_custom_amount?: number;
       active?: boolean;
     }
   ) => Promise<void>;
@@ -57,7 +59,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [dni, setDni] = useState('');
   const [gradeId, setGradeId] = useState<string>(grades[0]?.id ?? '');
   const [sectionId, setSectionId] = useState<string>('');
-  const [monthlyFee, setMonthlyFee] = useState<string>('250');
+  const [discountType, setDiscountType] = useState<'none' | 'half' | 'full' | 'special'>('none');
+  const [customPension, setCustomPension] = useState<string>('');
   const [parentName, setParentName] = useState('');
   const [parentPhone, setParentPhone] = useState('');
 
@@ -78,7 +81,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       : (gradeSections[0]?.id ?? '');
 
   const gradeMap = useMemo(() => new Map(grades.map((g) => [g.id, g])), [grades]);
-  const sectionMap = useMemo(() => new Map(sections.map((s) => [s.id, s])), [sections]);
   const orderedLevels = useMemo(() => getOrderedLevels(grades), [grades]);
 
   const filteredStudents = useMemo(() => {
@@ -103,7 +105,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setDni('');
     setParentName('');
     setParentPhone('');
-    setMonthlyFee('250');
+    setDiscountType('none');
+    setCustomPension('');
     const nextGradeId =
       selectedGradeFilter !== 'all' ? selectedGradeFilter : grades[0]?.id ?? '';
     setGradeId(nextGradeId);
@@ -117,7 +120,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setDni(student.dni ?? '');
     setGradeId(student.grade_id || (grades[0]?.id ?? ''));
     setSectionId(student.section_id ?? '');
-    setMonthlyFee(String(student.monthly_fee ?? 0));
+    setDiscountType(student.pension_discount_type ?? 'none');
+    setCustomPension(student.pension_custom_amount == null ? '' : String(student.pension_custom_amount));
     setParentName(student.parent_name ?? '');
     setParentPhone(student.parent_phone ?? '');
     setFeedback(null);
@@ -137,9 +141,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       return;
     }
 
-    const parsedFee = isPreviewMode ? Number(monthlyFee) : 0;
-    if (isPreviewMode && (Number.isNaN(parsedFee) || parsedFee < 0)) {
-      setFeedback({ type: 'error', text: 'El monto de pensión referencial debe ser 0 o mayor.' });
+    const parsedCustomPension = Number(customPension);
+    if (discountType === 'special' && (customPension.trim() === '' || !Number.isFinite(parsedCustomPension) || parsedCustomPension < 0)) {
+      setFeedback({ type: 'error', text: 'Ingresa un monto especial válido para la pensión mensual.' });
       return;
     }
 
@@ -151,13 +155,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           dni: dni.trim() || undefined,
           grade_id: effectiveGradeId,
           section_id: effectiveSectionId || undefined,
-          ...(isPreviewMode
-            ? {
-                parent_name: parentName.trim(),
-                parent_phone: parentPhone.trim(),
-                monthly_fee: parsedFee,
-              }
-            : {}),
+          pension_discount_type: discountType,
+          pension_custom_amount: discountType === 'special' ? parsedCustomPension : undefined,
+          ...(isPreviewMode ? { parent_name: parentName.trim(), parent_phone: parentPhone.trim() } : {}),
         });
         setFeedback({ type: 'success', text: 'Datos del alumno actualizados correctamente.' });
       } else {
@@ -166,13 +166,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           dni: dni.trim() || undefined,
           grade_id: effectiveGradeId,
           section_id: effectiveSectionId || undefined,
-          ...(isPreviewMode
-            ? {
-                parent_name: parentName.trim(),
-                parent_phone: parentPhone.trim(),
-                monthly_fee: parsedFee,
-              }
-            : {}),
+          pension_discount_type: discountType,
+          pension_custom_amount: discountType === 'special' ? parsedCustomPension : undefined,
+          ...(isPreviewMode ? { parent_name: parentName.trim(), parent_phone: parentPhone.trim() } : {}),
         });
         setFeedback({ type: 'success', text: 'Alumno registrado correctamente.' });
       }
@@ -292,25 +288,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </select>
             </div>
 
-            {gradeSections.length > 0 && (
-              <div>
-                <label htmlFor="student-section" className="block text-sm font-semibold text-slate-800">
-                  Sección
-                </label>
-                <select
-                  id="student-section"
-                  value={effectiveSectionId}
-                  onChange={(e) => setSectionId(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 focus:border-[#0093B2] focus:outline-none focus:ring-2 focus:ring-[#0093B2]/20 min-h-[48px]"
-                >
-                  {gradeSections.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      Sección {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+
 
             <div>
               <label htmlFor="student-dni" className="block text-sm font-semibold text-slate-800">
@@ -326,27 +304,41 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               />
             </div>
 
+            <div>
+              <label htmlFor="pension-discount" className="block text-sm font-semibold text-slate-800">
+                Descuento en pensiones mensuales
+              </label>
+              <select
+                id="pension-discount"
+                value={discountType}
+                onChange={(e) => setDiscountType(e.target.value as typeof discountType)}
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 min-h-[48px]"
+              >
+                <option value="none">Tarifa completa</option>
+                <option value="half">Media beca (50%)</option>
+                <option value="full">Beca completa (S/0)</option>
+                <option value="special">Descuento especial (monto personalizado)</option>
+              </select>
+              {discountType === 'special' && (
+                <input
+                  aria-label="Monto mensual especial"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value={customPension}
+                  onChange={(e) => setCustomPension(e.target.value)}
+                  placeholder="Monto mensual que pagará (S/)"
+                  className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 min-h-[48px]"
+                />
+              )}
+              <p className="mt-1 text-xs text-slate-500">
+                Solo afecta las pensiones mensuales. Matrícula y cuota pedagógica conservan su tarifa normal.
+              </p>
+            </div>
+
             {isPreviewMode && (
               <>
-                <div>
-                  <label htmlFor="student-fee" className="block text-sm font-semibold text-slate-800">
-                    Pensión mensual sugerida (S/)
-                  </label>
-                  <input
-                    id="student-fee"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={monthlyFee}
-                    onChange={(e) => setMonthlyFee(e.target.value)}
-                    placeholder="250.00"
-                    className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 tabular-nums focus:border-[#0093B2] focus:outline-none focus:ring-2 focus:ring-[#0093B2]/20 min-h-[48px]"
-                  />
-                  <p className="mt-1 text-xs text-slate-500">
-                    Se completará automáticamente al cobrar, pero podrás cambiarla en cada pago.
-                  </p>
-                </div>
-
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label htmlFor="parent-name" className="block text-sm font-semibold text-slate-800">
@@ -484,9 +476,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               {filteredStudents.map((student) => {
                 const grade =
                   student.current_enrollment?.grades ?? gradeMap.get(student.grade_id);
-                const section =
-                  student.current_enrollment?.sections ??
-                  (student.section_id ? sectionMap.get(student.section_id) : undefined);
                 const isConfirming = confirmDeleteId === student.id;
 
                 return (
@@ -498,12 +487,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
                           <span>{grade?.name ?? 'Sin matrícula'}</span>
-                          {section && (
-                            <>
-                              <span aria-hidden="true"> · </span>
-                              <span>Sección {section.name}</span>
-                            </>
-                          )}
                           {student.dni && (
                             <>
                               <span aria-hidden="true"> · </span>
