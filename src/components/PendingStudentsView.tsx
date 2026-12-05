@@ -159,7 +159,7 @@ export const PendingStudentsView: React.FC<PendingStudentsViewProps> = ({
             Obligaciones y alumnos pendientes
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Consulta de obligaciones pendientes de Matrícula, Cuota pedagógica y Pensiones.
+            Busca al alumno y revisa el saldo pendiente. Usa «Más filtros» para elegir concepto, mes, año o grado.
           </p>
         </div>
         <div className="text-left sm:text-right">
