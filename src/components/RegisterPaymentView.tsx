@@ -545,7 +545,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                   {nonPensionObligations.length > 0 && (
                     <div>
                       <p className="text-xs font-semibold text-slate-600">
-                        Conceptos únicos de matrícula:
+                        Matrícula y cuota pedagógica:
                       </p>
                       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {nonPensionObligations.map((ob) => {
