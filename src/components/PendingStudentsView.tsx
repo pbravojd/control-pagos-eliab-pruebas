@@ -159,7 +159,7 @@ export const PendingStudentsView: React.FC<PendingStudentsViewProps> = ({
             Obligaciones y alumnos pendientes
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Control de saldos pendientes y pagos parciales de Matrícula, Cuota pedagógica y Pensiones.
+            Consulta de obligaciones pendientes de Matrícula, Cuota pedagógica y Pensiones.
           </p>
         </div>
         <div className="text-left sm:text-right">
