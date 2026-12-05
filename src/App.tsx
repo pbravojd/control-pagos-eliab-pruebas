@@ -417,6 +417,7 @@ export default function App() {
                 students={students}
                 obligations={obligations}
                 payments={payments}
+                onCreatePayment={handleCreatePayment}
                 onNavigate={setCurrentView}
                 isPreviewMode={previewMode}
                 onLoadSampleData={handleLoadSampleData}
