@@ -719,10 +719,15 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                     >
                       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
                       <div>
-                        <p className="font-bold">Sobrepago no permitido</p>
+                        <p className="font-bold">
+                          {numericAmount < selectedObligation.balance_due
+                            ? 'Pago parcial no permitido'
+                            : 'Sobrepago no permitido'}
+                        </p>
                         <p className="mt-0.5 text-xs text-red-800">
-                          El monto ingresado supera el saldo pendiente de{' '}
-                          {formatSoles(selectedObligation.balance_due)}.
+                          {numericAmount < selectedObligation.balance_due
+                            ? `El monto ingresado (${formatSoles(numericAmount)}) es menor que el saldo pendiente. Debes cancelar el saldo completo de ${formatSoles(selectedObligation.balance_due)} en un solo pago.`
+                            : `El monto ingresado (${formatSoles(numericAmount)}) supera el saldo pendiente de ${formatSoles(selectedObligation.balance_due)}.`}
                         </p>
                       </div>
                     </div>
