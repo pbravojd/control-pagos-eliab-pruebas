@@ -65,8 +65,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
   const [enrollmentId, setEnrollmentId] = useState('');
   const [typeId, setTypeId] = useState('');
   const [description, setDescription] = useState('');
-  const [levelFilter, setLevelFilter] = useState('');
-  const [gradeFilter, setGradeFilter] = useState('all');
+  const [classroomFilter, setClassroomFilter] = useState('');
   const [typeForm, setTypeForm] = useState(emptyTypeForm);
   const [editingType, setEditingType] = useState(false);
   const [annullingIncident, setAnnullingIncident] = useState<string | null>(null);
@@ -109,8 +108,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
         const visibleGradeCatalog = isAdmin ? gradeCatalog : gradeCatalog.filter((grade) => students.some((student) => student.grade_id === grade.id));
         setAcademicGrades(visibleGradeCatalog);
         const firstAssignedGrade = visibleGradeCatalog.find((grade) => students.some((student) => student.grade_id === grade.id));
-        setLevelFilter(firstAssignedGrade?.level_name ?? '');
-        setGradeFilter('all');
+        setClassroomFilter(students[0] ? `${students[0].grade_id}:${students[0].section_id}` : '');
         setCatalog(types);
         if (periods.length === 0) {
           setError('El año escolar activo todavía no tiene bimestres configurados.');
@@ -159,30 +157,24 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
     return () => { active = false; };
   }, [bimesterId]);
 
-  const grades = academicGrades;
-  const availableLevels = useMemo(() => {
-    const seen = new Set<string>();
-    return grades.filter((grade) => roster.some((student) => student.grade_id === grade.id))
-      .filter((grade) => {
-        if (!grade.level_name || seen.has(grade.level_name)) return false;
-        seen.add(grade.level_name);
-        return true;
+  const classrooms = useMemo(() => {
+    const unique = new Map<string, { id: string; label: string }>();
+    roster.forEach((student) => {
+      const grade = academicGrades.find((item) => item.id === student.grade_id);
+      const id = `${student.grade_id}:${student.section_id}`;
+      if (!unique.has(id)) unique.set(id, {
+        id,
+        label: `${grade?.level_name ? grade.level_name + ' · ' : ''}${student.grade_name} · ${student.section_name}`,
       });
-  }, [grades, roster]);
-  const levelGrades = grades.filter((grade) => grade.level_name === levelFilter);
+    });
+    return Array.from(unique.values()).sort((a,b) => a.label.localeCompare(b.label, 'es'));
+  }, [roster, academicGrades]);
   const visibleRoster = useMemo(
     () => roster.filter((item) => isParent
       ? item.enrollment_id === enrollmentId
-      : (!levelFilter || academicGrades.find((grade) => grade.id === item.grade_id)?.level_name === levelFilter) &&
-        (gradeFilter === 'all' || item.grade_id === gradeFilter))
-      .sort((a, b) => {
-        const gradeA = academicGrades.find((grade) => grade.id === a.grade_id);
-        const gradeB = academicGrades.find((grade) => grade.id === b.grade_id);
-        return (gradeA?.level_order ?? 99) - (gradeB?.level_order ?? 99) ||
-          (gradeA?.sort_order ?? 99) - (gradeB?.sort_order ?? 99) ||
-          a.student_name.localeCompare(b.student_name, 'es');
-      }),
-    [roster, gradeFilter, levelFilter, academicGrades, isParent, enrollmentId]
+      : classroomFilter === '' || `${item.grade_id}:${item.section_id}` === classroomFilter)
+      .sort((a,b) => a.student_name.localeCompare(b.student_name, 'es')),
+    [roster, classroomFilter, isParent, enrollmentId]
   );
   const scoreMap = useMemo(
     () => new Map(scores.map((item) => [item.enrollment_id, item])),
@@ -359,7 +351,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
       <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
-        <label className="text-sm font-medium text-slate-700">
+        {(isAdmin || isParent) && <label className="text-sm font-medium text-slate-700">
           Bimestre
           <select value={bimesterId} onChange={(event) => {
             const next = bimesters.find((item) => item.id === event.target.value);
@@ -368,7 +360,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
           }} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
             {bimesters.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_closed ? ' · Cerrado' : ''}</option>)}
           </select>
-        </label>
+        </label>}
         {isParent ? (
           <label className="text-sm font-medium text-slate-700">
             Alumno
@@ -378,27 +370,18 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
             </select>
           </label>
         ) : (
-          <>
-            <label className="text-sm font-medium text-slate-700">
-              Nivel educativo
-              <select value={levelFilter} onChange={(event) => {
-                setLevelFilter(event.target.value);
-                setGradeFilter('all');
-                setEnrollmentId('');
-              }} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-                {availableLevels.map((level) => <option key={level.level_name} value={level.level_name}>{level.level_name}</option>)}
-              </select>
-            </label>
-            <label className="text-sm font-medium text-slate-700">
-              Grado / año
-              <select value={gradeFilter} onChange={(event) => setGradeFilter(event.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-                <option value="all">Todos los grados del nivel</option>
-                {levelGrades.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
-              </select>
-            </label>
-          </>
+          <label className="text-sm font-medium text-slate-700">
+            Salón
+            <select value={classroomFilter} onChange={(event) => {
+              setClassroomFilter(event.target.value);
+              const first = roster.find((student) => `${student.grade_id}:${student.section_id}` === event.target.value);
+              setEnrollmentId(first?.enrollment_id ?? '');
+            }} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
+              {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.label}</option>)}
+            </select>
+          </label>
         )}
+        {!isAdmin && !isParent && <p className="self-end text-xs text-slate-500">Bimestre activo: {selectedBimester?.name || 'No disponible'}</p>}
       </section>
 
       {isAdmin && (
@@ -487,7 +470,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
               <select value={enrollmentId} onChange={(event) => setEnrollmentId(event.target.value)}
                 className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" required>
                 <option value="">Seleccionar alumno</option>
-                {visibleRoster.map((item) => <option key={item.enrollment_id} value={item.enrollment_id}>{item.student_name} · {item.grade_name}</option>)}
+                {visibleRoster.map((item) => <option key={item.enrollment_id} value={item.enrollment_id}>{item.student_name}</option>)}
               </select>
             </label>
             <label className="text-sm font-medium text-slate-700">Tipo de incidencia
