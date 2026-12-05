@@ -386,7 +386,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-slate-900">Registrar pago</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Paso 1: Elige el nivel. Paso 2: Elige el grado. Paso 3: Selecciona al alumno y registra el pago de su obligación.
+          Selecciona el nivel, el grado y el alumno. Luego elige qué obligación vas a cancelar.
         </p>
       </div>
 
@@ -421,7 +421,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
           <div className="mt-6">
             <div className="flex items-center justify-between">
               <p className="text-sm font-bold text-slate-900">
-                2. Alumnos en {selectedGrade?.name ?? 'este grado'} ({gradeStudents.length})
+                3. Selecciona un alumno ({gradeStudents.length})
               </p>
             </div>
 
@@ -514,7 +514,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="flex flex-col gap-1 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-xs font-medium text-slate-500">3. Registrando pago para</p>
+                  <p className="text-xs font-medium text-slate-500">Alumno seleccionado</p>
                   <h3 className="text-xl font-bold text-slate-900">{selectedStudent.full_name}</h3>
                   <p className="text-sm text-slate-600">
                     {selectedGrade?.name}
@@ -637,30 +637,6 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                             </button>
                           );
                         })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Selected Obligation Summary */}
-                  {selectedObligation && (
-                    <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-center">
-                      <div>
-                        <p className="text-[11px] font-medium text-slate-500">Total obligación</p>
-                        <p className="text-sm font-bold text-slate-900 tabular-nums">
-                          {formatSoles(selectedObligation.amount_total)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] font-medium text-slate-500">Ya pagado</p>
-                        <p className="text-sm font-bold text-emerald-700 tabular-nums">
-                          {formatSoles(selectedObligation.amount_paid)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] font-medium text-slate-500">Saldo pendiente</p>
-                        <p className="text-sm font-bold text-amber-700 tabular-nums">
-                          {formatSoles(selectedObligation.balance_due)}
-                        </p>
                       </div>
                     </div>
                   )}
