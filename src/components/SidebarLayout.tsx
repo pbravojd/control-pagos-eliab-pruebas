@@ -115,24 +115,24 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
             </button>
           </div>
 
-          {userEmail && (
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-slate-800">{userEmail}</p>
-                <p className="text-[11px] text-slate-500">{userRole ? ROLE_LABELS[userRole] : 'Acceso no habilitado'}</p>
-              </div>
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
-                title="Cerrar sesión"
-                aria-label="Cerrar sesión"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Cerrar sesión</span>
-              </button>
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-slate-800">
+                {userEmail || (userRole ? ROLE_LABELS[userRole] : 'Usuario')}
+              </p>
+              <p className="text-[11px] text-slate-500">{userRole ? ROLE_LABELS[userRole] : 'Acceso no habilitado'}</p>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50"
+              title="Cerrar sesión"
+              aria-label="Cerrar sesión"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>Cerrar sesión</span>
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -155,18 +155,16 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
           >
             <BookOpen className="h-4 w-4 text-[#007A94]" />
           </button>
-          {userEmail && (
-            <button
-              type="button"
-              onClick={onSignOut}
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-700"
-              aria-label="Cerrar sesión"
-              title="Cerrar sesión"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Salir</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-700"
+            aria-label="Cerrar sesión"
+            title="Cerrar sesión"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Salir</span>
+          </button>
         </div>
       </header>
 
