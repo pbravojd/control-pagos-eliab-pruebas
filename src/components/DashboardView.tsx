@@ -32,7 +32,6 @@ interface DashboardViewProps {
   students: Student[];
   obligations: StudentObligation[];
   payments: Payment[];
-  schoolYears: SchoolYear[];
   onCreatePayment: (input: { obligation_id: string; amount: number; payment_method: PaymentMethod; payment_date: string }) => Promise<Payment>;
   onNavigate: (view: AppView) => void;
   isPreviewMode: boolean;
@@ -46,7 +45,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   students,
   obligations,
   payments,
-  schoolYears,
   onCreatePayment,
   onNavigate,
   isPreviewMode,
@@ -500,7 +498,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div>
             <label htmlFor="dashboard-quick-obligation" className="mb-1 block text-xs font-semibold text-slate-700">Concepto pendiente</label>
             <select id="dashboard-quick-obligation" value={quickSelectedObligation?.id ?? ''} onChange={(event) => { setQuickObligationId(event.target.value); const selected = quickObligations.find((obligation) => obligation.id === event.target.value); setQuickAmount(selected ? String(selected.balance_due) : ''); }} required disabled={quickObligations.length === 0} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 disabled:bg-slate-100">
-              {quickObligations.length === 0 ? <option value="">Sin saldo pendiente</option> : quickObligations.map((obligation) => <option key={obligation.id} value={obligation.id}>{obligation.concept}{obligation.period_month ? ` · ${getMonthName(obligation.period_month)}` : ''} · ${formatSoles(obligation.balance_due)}</option>)}
+              {quickObligations.length === 0 ? <option value="">Sin saldo pendiente</option> : quickObligations.map((obligation) => <option key={obligation.id} value={obligation.id}>{obligation.concept}{obligation.period_month ? ` · ${getMonthName(obligation.period_month)}` : ''} · {formatSoles(obligation.balance_due)}</option>)}
             </select>
           </div>
           <div className="grid grid-cols-2 gap-3">
