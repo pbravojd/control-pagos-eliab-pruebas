@@ -107,7 +107,6 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
         setRoster(students);
         const visibleGradeCatalog = isAdmin ? gradeCatalog : gradeCatalog.filter((grade) => students.some((student) => student.grade_id === grade.id));
         setAcademicGrades(visibleGradeCatalog);
-        const firstAssignedGrade = visibleGradeCatalog.find((grade) => students.some((student) => student.grade_id === grade.id));
         setClassroomFilter(students[0] ? `${students[0].grade_id}:${students[0].section_id}` : '');
         setCatalog(types);
         if (periods.length === 0) {
