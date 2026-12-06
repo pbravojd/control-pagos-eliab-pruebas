@@ -278,7 +278,7 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
                         <div className="flex items-center justify-between gap-3 sm:justify-end">
                           <div className="text-right">
                             <p className={`font-bold tabular-nums ${annulled ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{formatSoles(payment.amount)}</p>
-                            <p className={`text-xs font-semibold ${annulled ? 'text-red-700' : 'text-emerald-700'}`}>{annulled ? 'Anulado' : 'Registrado'}</p>
+                            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${annulled ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`}><span className={`h-1.5 w-1.5 rounded-full ${annulled ? 'bg-red-600' : 'bg-emerald-600'}`} />{annulled ? 'Anulado' : 'Registrado'}</span>
                           </div>
                           <button
                             type="button"
@@ -333,7 +333,7 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
           <p className="text-xs font-medium text-slate-500">
             Total activo mostrado ({filteredPayments.filter((p) => !isPaymentAnnulled(p.status)).length})
           </p>
-          <p className="text-xl font-bold text-[#003B82] tabular-nums">
+          <p className="text-xl font-bold text-emerald-700 tabular-nums">
             {formatSoles(totalActiveFiltered)}
           </p>
         </div>
