@@ -304,11 +304,7 @@ export const PendingStudentsView: React.FC<PendingStudentsViewProps> = ({
                         {ob.student?.full_name ?? student?.full_name ?? 'Alumno'}
                       </p>
                       <span
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                          isPartial
-                            ? 'bg-amber-50 text-amber-800'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${isPartial ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'}`}
                       >
                         {isPartial ? 'Pago parcial' : 'Pendiente'}
                       </span>
