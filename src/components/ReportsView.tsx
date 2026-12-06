@@ -307,25 +307,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Summary Totals Strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-medium text-slate-500">Total recaudado</p>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-sm">
+          <p className="text-xs font-semibold text-emerald-800">Total recaudado</p>
           <p className="mt-1.5 text-2xl font-bold text-[#003B82] tabular-nums">
             {formatSoles(totals.grand)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-xs font-medium text-slate-500">Yape</p>
           <p className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
             {formatSoles(totals.yape)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-xs font-medium text-slate-500">Transferencia</p>
           <p className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
             {formatSoles(totals.transfer)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <p className="text-xs font-medium text-slate-500">Efectivo</p>
           <p className="mt-1.5 text-2xl font-bold text-slate-900 tabular-nums">
             {formatSoles(totals.cash)}
