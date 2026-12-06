@@ -482,9 +482,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   <li key={student.id} className="p-5 transition-colors hover:bg-slate-50/70">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
-                        <p className="truncate text-base font-bold text-slate-900">
-                          {student.full_name}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2"><p className="truncate text-base font-bold text-slate-900">{student.full_name}</p><span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${student.active ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>{student.active ? "Activo" : "Inactivo"}</span></div>
                         <p className="mt-1 text-xs text-slate-500">
                           <span>{grade?.name ?? 'Sin matrícula'}</span>
                           {student.dni && (
