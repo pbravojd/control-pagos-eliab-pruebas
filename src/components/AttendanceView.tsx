@@ -351,9 +351,9 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
           ['Justificadas', counts.justified],
           ['Sin registrar', counts.unmarked],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-slate-200 bg-white p-3">
+          <div key={label} className={`rounded-xl border p-3 shadow-sm ${label === "Presentes" ? "border-emerald-200 bg-emerald-50/70" : label === "Tardanzas" ? "border-amber-200 bg-amber-50/70" : label === "Faltas" ? "border-red-200 bg-red-50/70" : label === "Justificadas" ? "border-teal-200 bg-teal-50/70" : "border-slate-200 bg-slate-50"}`}>
             <p className="text-xs text-slate-500">{label}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{value}</p>
+            <p className={`mt-1 text-2xl font-bold tabular-nums ${label === "Presentes" ? "text-emerald-700" : label === "Tardanzas" ? "text-amber-700" : label === "Faltas" ? "text-red-700" : label === "Justificadas" ? "text-teal-700" : "text-slate-700"}`}>{value}</p>
           </div>
         ))}
       </div>
@@ -406,7 +406,7 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                       ...prev,
                       [student.enrollment_id]: event.target.value as AttendanceStatus | '',
                     }))}
-                    className="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                    className={`min-h-10 w-full rounded-lg border px-3 text-sm font-semibold ${statuses[student.enrollment_id] === "presente" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : statuses[student.enrollment_id] === "tardanza" ? "border-amber-200 bg-amber-50 text-amber-800" : statuses[student.enrollment_id] === "falta" ? "border-red-200 bg-red-50 text-red-800" : statuses[student.enrollment_id] === "falta_justificada" ? "border-teal-200 bg-teal-50 text-teal-800" : "border-slate-300 bg-white text-slate-700"}`}>
                     <option value="">Sin registrar</option>
                     {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
