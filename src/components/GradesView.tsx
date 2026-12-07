@@ -62,7 +62,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
           const { data: gradeCatalog, error: gradeCatalogError } = await db.from('grades').select('id,name,levels(name)');
           if (gradeCatalogError) throw gradeCatalogError;
           if (aErr) throw aErr;
-          mapped = (assigned || []).map((a:any) => ({ id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.name || '', level_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.levels?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }));
+          mapped = (assigned || []).map((a:any) => ({ id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.name || '', level_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.levels?.[0]?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }));
         }
         if (!alive) return;
         setYearId(schoolYear.id); setYear(String(schoolYear.year)); setBimesters(periods || []); setStudents(roster);
@@ -89,6 +89,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
 
   useEffect(() => {
     if (!db || !yearId || !bimesterId) return;
+    const client = db;
     let alive = true;
     async function loadAndPrepareEvaluations() {
       try {
@@ -124,7 +125,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
               item.category === 'Prácticas' && item.title.trim().toLowerCase() === 'práctica 1'
             );
             if (!hasFirstPractice && legacyPractice) {
-              const { error: renameError } = await db.from('evaluations')
+              const { error: renameError } = await client.from('evaluations')
                 .update({ category: 'Práctica en clase', title: 'Capítulo 1 - Práctica en clase' })
                 .eq('id', legacyPractice.id);
               if (renameError) throw renameError;
@@ -135,9 +136,9 @@ export const GradesView: React.FC<Props> = ({ role }) => {
               item.category === template.category && item.title === template.title
             ));
             if (missing.length) {
-              const { data: auth } = await db.auth.getUser();
+              const { data: auth } = await client.auth.getUser();
               if (!auth.user) throw new Error('La sesión ha vencido.');
-              const { error: insertError } = await db.from('evaluations').insert(missing.map((template) => ({
+              const { error: insertError } = await client.from('evaluations').insert(missing.map((template) => ({
                 teacher_assignment_id: assignedCourse.id,
                 school_year_id: yearId,
                 grade_id: assignedCourse.grade_id,
@@ -155,7 +156,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
             }
           }
         }
-        const { data, error: loadError } = await db.from('evaluations')
+        const { data, error: loadError } = await client.from('evaluations')
           .select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id')
           .eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true)
           .order('evaluation_date').order('title');
