@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'Control de Pensiones',
-          short_name: 'Pensiones',
-          description: 'Sistema escolar para control de pensiones, alumnos y reportes por grado.',
+          name: 'Gestión Escolar ELIAB',
+          short_name: 'Gestión Escolar',
+          description: 'Sistema integral de gestión escolar de la I.E.P. Eliab: alumnos, pagos, asistencias, calificaciones y conducta.',
           theme_color: '#0F766E',
           background_color: '#F8FAFC',
           display: 'standalone',

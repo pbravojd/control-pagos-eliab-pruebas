@@ -39,6 +39,7 @@ export const PendingStudentsView: React.FC<PendingStudentsViewProps> = ({
   const [selectedYear, setSelectedYear] = useState<string>(String(current.year));
   const [gradeFilter, setGradeFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   const [exonerateTarget, setExonerateTarget] = useState<StudentObligation | null>(null);
   const [exonerateReason, setExonerateReason] = useState('');
@@ -158,7 +159,7 @@ export const PendingStudentsView: React.FC<PendingStudentsViewProps> = ({
             Obligaciones y alumnos pendientes
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Control de saldos pendientes y pagos parciales de Matrícula, Cuota pedagógica y Pensiones.
+            Busca al alumno y revisa el saldo pendiente. Usa «Más filtros» para elegir concepto, mes, año o grado.
           </p>
         </div>
         <div className="text-left sm:text-right">
@@ -184,76 +185,86 @@ export const PendingStudentsView: React.FC<PendingStudentsViewProps> = ({
           />
         </div>
 
-        <select
-          aria-label="Concepto"
-          value={conceptFilter}
-          onChange={(e) => setConceptFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-        >
-          <option value="all">Todos los conceptos</option>
-          {OBLIGATION_CONCEPTS.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Mes pendiente"
-          value={selectedMonth}
-          onChange={(e) => setSelectedMonth(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-        >
-          <option value="all">Todos los meses</option>
-          {MONTHS_ES.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Año pendiente"
-          value={selectedYear}
-          onChange={(e) => setSelectedYear(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 tabular-nums focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-        >
-          <option value="all">Todos los años</option>
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-
-        <select
-          aria-label="Grado escolar"
-          value={gradeFilter}
-          onChange={(e) => setGradeFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
-        >
-          <option value="all">Todos los grados</option>
-          {orderedLevels.map((level) => {
-            const levelGrades = grades.filter((g) => getGradeLevelName(g) === level);
-            if (levelGrades.length === 0) return null;
-            return (
-              <optgroup key={level} label={level}>
-                {levelGrades.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </optgroup>
-            );
-          })}
-          {grades
-            .filter((g) => !getGradeLevelName(g))
-            .map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-        </select>
+        <div className="flex items-center justify-between sm:col-span-2 lg:col-span-5">
+          <p className="text-xs text-slate-500">Filtros adicionales</p>
+          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-[#003B82] hover:bg-slate-50">
+            {showMoreFilters ? 'Ocultar filtros' : 'Más filtros'}
+          </button>
+        </div>
+        {showMoreFilters && (
+          <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-4">
+                    <select
+                      aria-label="Concepto"
+                      value={conceptFilter}
+                      onChange={(e) => setConceptFilter(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                    >
+                      <option value="all">Todos los conceptos</option>
+                      {OBLIGATION_CONCEPTS.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+            
+                    <select
+                      aria-label="Mes pendiente"
+                      value={selectedMonth}
+                      onChange={(e) => setSelectedMonth(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                    >
+                      <option value="all">Todos los meses</option>
+                      {MONTHS_ES.map((m) => (
+                        <option key={m.value} value={m.value}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+            
+                    <select
+                      aria-label="Año pendiente"
+                      value={selectedYear}
+                      onChange={(e) => setSelectedYear(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 tabular-nums focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                    >
+                      <option value="all">Todos los años</option>
+                      {years.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
+            
+                    <select
+                      aria-label="Grado escolar"
+                      value={gradeFilter}
+                      onChange={(e) => setGradeFilter(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
+                    >
+                      <option value="all">Todos los grados</option>
+                      {orderedLevels.map((level) => {
+                        const levelGrades = grades.filter((g) => getGradeLevelName(g) === level);
+                        if (levelGrades.length === 0) return null;
+                        return (
+                          <optgroup key={level} label={level}>
+                            {levelGrades.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        );
+                      })}
+                      {grades
+                        .filter((g) => !getGradeLevelName(g))
+                        .map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                    </select>
+          </div>
+        )}
       </div>
 
       {/* Pending list */}
@@ -279,7 +290,6 @@ export const PendingStudentsView: React.FC<PendingStudentsViewProps> = ({
             {pendingObligations.map((ob) => {
               const student = studentMap.get(ob.student_id);
               const grade = ob.grade ?? gradeMap.get(ob.grade_id);
-              const section = ob.section ?? student?.current_enrollment?.sections;
               const obYear = schoolYearMap.get(ob.school_year_id);
               const isPartial = ob.amount_paid > 0;
 
@@ -294,23 +304,13 @@ export const PendingStudentsView: React.FC<PendingStudentsViewProps> = ({
                         {ob.student?.full_name ?? student?.full_name ?? 'Alumno'}
                       </p>
                       <span
-                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                          isPartial
-                            ? 'bg-amber-50 text-amber-800'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${isPartial ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'}`}
                       >
                         {isPartial ? 'Pago parcial' : 'Pendiente'}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500">
                       <span>{grade?.name ?? 'Sin matrícula'}</span>
-                      {section && (
-                        <>
-                          <span aria-hidden="true"> · </span>
-                          <span>Sección {section.name}</span>
-                        </>
-                      )}
                       <span aria-hidden="true"> · </span>
                       <span className="font-semibold text-slate-700">
                         {formatObligationPeriod(ob.concept, ob.period_month, obYear)}

@@ -45,7 +45,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h3 id="pwa-guide-title" className="text-lg font-bold text-slate-900">
-                  Instalar Control de Pensiones
+                  Instalar Control de Pagos
                 </h3>
                 <p className="mt-1 text-sm text-slate-600">
                   Úsala como una aplicación en tu celular o computadora sin abrir el navegador cada vez.

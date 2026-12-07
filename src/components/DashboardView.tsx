@@ -1,26 +1,32 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
   CheckCircle2,
   CreditCard,
+  ClipboardCheck,
+  GraduationCap,
+  ShieldCheck,
   PlusCircle,
   UserPlus,
   Users,
 } from 'lucide-react';
 import {
   MONTHS_ES,
+  PAYMENT_METHODS,
   formatObligationPeriod,
   formatPeruDateTime,
   formatSoles,
   getCurrentPeruMonthYear,
+  getPeruDateTimeLocalValue,
   getMonthName,
   isObligationExonerated,
   isObligationPaid,
   isPaymentAnnulled,
   isPensionConcept,
+  peruLocalToIso,
 } from '../lib/constants';
-import type { AppView, Grade, Payment, Student, StudentObligation, UserRole } from '../types';
+import type { AppView, Grade, Payment, PaymentMethod, Student, StudentObligation, UserRole } from '../types';
 
 interface DashboardViewProps {
   userRole: UserRole;
@@ -28,6 +34,7 @@ interface DashboardViewProps {
   students: Student[];
   obligations: StudentObligation[];
   payments: Payment[];
+  onCreatePayment: (input: { obligation_id: string; amount: number; payment_method: PaymentMethod; payment_date: string }) => Promise<Payment>;
   onNavigate: (view: AppView) => void;
   isPreviewMode: boolean;
   onLoadSampleData: () => void;
@@ -40,6 +47,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   students,
   obligations,
   payments,
+  onCreatePayment,
   onNavigate,
   isPreviewMode,
   onLoadSampleData,
@@ -48,6 +56,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const current = getCurrentPeruMonthYear();
   const [selectedMonth, setSelectedMonth] = useState<number>(current.month);
   const [selectedYear, setSelectedYear] = useState<number>(current.year);
+  const [quickStudentId, setQuickStudentId] = useState<string>(students.find((student) => student.active)?.id ?? '');
+  const [quickObligationId, setQuickObligationId] = useState<string>('');
+  const [quickAmount, setQuickAmount] = useState<string>('');
+  const [quickMethod, setQuickMethod] = useState<PaymentMethod>('Yape');
+  const [quickSubmitting, setQuickSubmitting] = useState(false);
+  const [quickFeedback, setQuickFeedback] = useState<string | null>(null);
 
   const activeStudents = useMemo(() => students.filter((s) => s.active), [students]);
 
@@ -114,6 +128,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [monthObligations, activeStudents, monthPayments]);
 
   const recentPayments = useMemo(() => activePayments.slice(0, 6), [activePayments]);
+  const quickStudent = useMemo(() => activeStudents.find((student) => student.id === quickStudentId) ?? null, [activeStudents, quickStudentId]);
+  const quickObligations = useMemo(() => obligations.filter((obligation) => obligation.student_id === quickStudentId && !isObligationExonerated(obligation.status) && obligation.balance_due > 0), [obligations, quickStudentId]);
+  const quickSelectedObligation = quickObligations.find((obligation) => obligation.id === quickObligationId) ?? quickObligations[0] ?? null;
+
+  useEffect(() => {
+    const firstPayable = obligations.find((obligation) => obligation.student_id === quickStudentId && !isObligationExonerated(obligation.status) && obligation.balance_due > 0);
+    setQuickObligationId(firstPayable?.id ?? '');
+    setQuickAmount(firstPayable ? String(firstPayable.balance_due) : '');
+    setQuickFeedback(null);
+  }, [quickStudentId, obligations]);
+
+  const handleQuickPayment = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!quickStudent || !quickSelectedObligation) {
+      setQuickFeedback('Selecciona un alumno con saldo pendiente.');
+      return;
+    }
+    const amount = Number(quickAmount);
+    if (!Number.isFinite(amount) || Math.abs(amount - quickSelectedObligation.balance_due) > 0.0001) {
+      setQuickFeedback('Debes ingresar el saldo pendiente exacto. No se permiten pagos parciales ni sobrepagos.');
+      return;
+    }
+    setQuickSubmitting(true);
+    setQuickFeedback(null);
+    try {
+      await onCreatePayment({
+        obligation_id: quickSelectedObligation.id,
+        amount,
+        payment_method: quickMethod,
+        payment_date: peruLocalToIso(getPeruDateTimeLocalValue()),
+      });
+      setQuickFeedback('Pago registrado correctamente.');
+      setQuickAmount('');
+      setQuickObligationId('');
+    } catch (error) {
+      setQuickFeedback(error instanceof Error ? error.message : 'No se pudo registrar el pago.');
+    } finally {
+      setQuickSubmitting(false);
+    }
+  };
 
   const studentMap = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const gradeMap = useMemo(() => new Map(grades.map((g) => [g.id, g])), [grades]);
@@ -125,6 +179,62 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
     return base.sort((a, b) => b - a);
   }, [current.year, payments]);
+
+  if (userRole === 'padre_de_familia') {
+    const parentActions = [
+      { view: 'payments' as const, title: 'Pagos', description: 'Revisa conceptos, saldos y comprobantes.', icon: CreditCard, tone: 'emerald', action: 'Consultar pagos' },
+      { view: 'attendance' as const, title: 'Asistencias', description: 'Consulta las asistencias y tardanzas registradas de tus hijos.', icon: ClipboardCheck, tone: 'emerald', action: 'Ver asistencias' },
+      { view: 'grades' as const, title: 'Calificaciones', description: 'Consulta bimestres, cursos, evaluaciones y notas publicadas.', icon: GraduationCap, tone: 'blue', action: 'Ver calificaciones' },
+      { view: 'conduct' as const, title: 'Conducta', description: 'Consulta incidencias y puntaje de conducta.', icon: ShieldCheck, tone: 'amber', action: 'Ver conducta' },
+    ];
+    return (
+      <div className="mx-auto max-w-5xl space-y-7">
+        <header className="rounded-3xl bg-gradient-to-br from-[#0F766E] to-[#115E59] px-6 py-7 text-white shadow-sm sm:px-8">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-100">Portal de familias · I.E.P. ELIAB</p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Panel de familia</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-teal-50">Selecciona una opción para consultar la información de tus hijos.</p>
+        </header>
+        <section>
+          <div className="mb-4">
+            <h2 className="text-lg font-bold text-slate-900">¿Qué deseas consultar?</h2>
+            <p className="mt-1 text-sm text-slate-500">Cada módulo se abre al pulsar su botón.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {parentActions.map((item) => {
+              const Icon = item.icon;
+              return <button key={item.view} type="button" onClick={() => onNavigate(item.view)}
+                className="group flex min-h-[190px] flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-100 sm:p-6">
+                <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${item.tone === 'emerald' ? 'bg-emerald-50 text-emerald-700' : item.tone === 'blue' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>
+                  <Icon className="h-6 w-6" />
+                </span>
+                <span className="mt-4 text-lg font-bold text-slate-900">{item.title}</span>
+                <span className="mt-1 text-sm leading-5 text-slate-500">{item.description}</span>
+                <span className="mt-auto flex w-full items-center justify-between pt-5 text-sm font-bold text-teal-700">{item.action}<span aria-hidden="true" className="text-lg transition-transform group-hover:translate-x-1">→</span></span>
+              </button>;
+            })}
+          </div>
+        </section>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="mb-3 flex items-center gap-2"><Users className="h-5 w-5 text-teal-700" /><h2 className="text-base font-bold text-slate-900">Hijos vinculados a tu cuenta</h2></div>
+          {activeStudents.length === 0 ? (
+            <p className="text-sm text-slate-600">No hay estudiantes vinculados a esta cuenta. Comunícate con el colegio.</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {activeStudents.map((student) => {
+                const grade = gradeMap.get(student.grade_id);
+                const section = student.current_enrollment?.sections?.name;
+                return <button key={student.id} type="button" onClick={() => onNavigate('grades')} className="flex min-h-20 items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4 text-left transition-colors hover:border-teal-300 hover:bg-teal-50">
+                  <span><span className="block font-semibold text-slate-900">{student.full_name}</span><span className="mt-1 block text-sm text-slate-500">{[grade?.name, section ? `Sección ${section}` : null].filter(Boolean).join(' · ') || 'Datos académicos disponibles en el colegio'}</span></span>
+                  <span className="text-sm font-bold text-teal-700">Ver →</span>
+                </button>;
+              })}
+            </div>
+          )}
+        </section>
+        <p className="text-center text-xs text-slate-500">La cuenta familiar tiene acceso de consulta. Los registros oficiales solo pueden modificarse desde el colegio.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -311,7 +421,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>}
 
-      {/* Recent Payments */}
+      {/* Recent payments and compact payment entry */}
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,0.85fr)]">
       <section className="rounded-2xl border border-slate-200 bg-white">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div className="flex items-center gap-2.5">
@@ -383,6 +494,48 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </ul>
         )}
       </section>
+
+      {userRole === 'administrador' && <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="mb-4 flex items-center gap-2.5">
+          <PlusCircle className="h-5 w-5 text-[#007A94]" />
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Registrar pago rápido</h3>
+            <p className="text-xs text-slate-500">Elige al alumno y cancela el saldo completo.</p>
+          </div>
+        </div>
+        <form onSubmit={handleQuickPayment} className="space-y-3">
+          <div>
+            <label htmlFor="dashboard-quick-student" className="mb-1 block text-xs font-semibold text-slate-700">Alumno</label>
+            <select id="dashboard-quick-student" value={quickStudentId} onChange={(event) => setQuickStudentId(event.target.value)} required className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800">
+              <option value="">Seleccionar alumno</option>
+              {activeStudents.map((student) => <option key={student.id} value={student.id}>{student.full_name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="dashboard-quick-obligation" className="mb-1 block text-xs font-semibold text-slate-700">Concepto pendiente</label>
+            <select id="dashboard-quick-obligation" value={quickSelectedObligation?.id ?? ''} onChange={(event) => { setQuickObligationId(event.target.value); const selected = quickObligations.find((obligation) => obligation.id === event.target.value); setQuickAmount(selected ? String(selected.balance_due) : ''); }} required disabled={quickObligations.length === 0} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 disabled:bg-slate-100">
+              {quickObligations.length === 0 ? <option value="">Sin saldo pendiente</option> : quickObligations.map((obligation) => <option key={obligation.id} value={obligation.id}>{obligation.concept}{obligation.period_month ? ` · ${getMonthName(obligation.period_month)}` : ''} · {formatSoles(obligation.balance_due)}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="dashboard-quick-amount" className="mb-1 block text-xs font-semibold text-slate-700">Importe (S/)</label>
+              <input id="dashboard-quick-amount" type="number" min="0.01" step="0.01" value={quickAmount} onChange={(event) => setQuickAmount(event.target.value)} required disabled={!quickSelectedObligation} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold tabular-nums text-slate-900 disabled:bg-slate-100" />
+            </div>
+            <div>
+              <label htmlFor="dashboard-quick-method" className="mb-1 block text-xs font-semibold text-slate-700">Método</label>
+              <select id="dashboard-quick-method" value={quickMethod} onChange={(event) => setQuickMethod(event.target.value as PaymentMethod)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800">
+                {PAYMENT_METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
+              </select>
+            </div>
+          </div>
+          {quickSelectedObligation && <p className="text-xs text-slate-500">Saldo exacto por cancelar: <strong className="text-slate-800">{formatSoles(quickSelectedObligation.balance_due)}</strong>. Fecha y hora: ahora (Perú).</p>}
+          {quickFeedback && <p role="status" className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">{quickFeedback}</p>}
+          <button type="submit" disabled={quickSubmitting || !quickSelectedObligation || !quickStudent} className="min-h-11 w-full rounded-xl bg-[#003B82] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#002D66] disabled:cursor-not-allowed disabled:bg-slate-300">{quickSubmitting ? 'Registrando…' : 'Confirmar pago'}</button>
+          <button type="button" onClick={() => onNavigate('register-payment')} className="w-full py-1 text-xs font-semibold text-[#007A94] hover:underline">Abrir registro completo</button>
+        </form>
+      </section>}
+      </div>
     </div>
   );
 };

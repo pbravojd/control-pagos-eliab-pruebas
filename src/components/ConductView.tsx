@@ -22,6 +22,7 @@ import {
 
 interface ConductViewProps {
   isAdmin: boolean;
+  isParent: boolean;
 }
 
 const CATEGORIES: ConductCategory[] = ['Leve', 'Moderada', 'Grave', 'Muy Grave'];
@@ -51,7 +52,7 @@ function makeCode(title: string, category: ConductCategory): string {
   return `${category.toUpperCase().replace(/[^A-Z]+/g, '')}_${slug || 'INCIDENCIA'}`;
 }
 
-export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
+export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
   const [catalog, setCatalog] = useState<ConductIncidentType[]>([]);
@@ -62,12 +63,13 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
   const [enrollmentId, setEnrollmentId] = useState('');
   const [typeId, setTypeId] = useState('');
   const [description, setDescription] = useState('');
-  const [gradeFilter, setGradeFilter] = useState('all');
-  const [sectionFilter, setSectionFilter] = useState('all');
+  const [classroomFilter, setClassroomFilter] = useState('');
   const [typeForm, setTypeForm] = useState(emptyTypeForm);
   const [editingType, setEditingType] = useState(false);
   const [annullingIncident, setAnnullingIncident] = useState<string | null>(null);
   const [annulmentReason, setAnnulmentReason] = useState('');
+  const [showCatalog, setShowCatalog] = useState(false);
+  const [showIncidentForm, setShowIncidentForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +99,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
         const [periods, students, types] = await Promise.all([
           fetchAcademicBimesters(year.id),
           fetchAttendanceRoster(year.id),
-          fetchConductCatalog(!isAdmin ? false : true),
+          isParent ? Promise.resolve([]) : fetchConductCatalog(!isAdmin),
         ]);
         if (!active) return;
         setBimesters(periods);
@@ -150,24 +152,10 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
     return () => { active = false; };
   }, [bimesterId]);
 
-  const grades = useMemo(
-    () => Array.from(new Map(roster.map((item) => [item.grade_id, item.grade_name])).entries())
-      .sort((a, b) => a[1].localeCompare(b[1], 'es')),
-    [roster]
-  );
-  const sections = useMemo(
-    () => Array.from(new Map(
-      roster.filter((item) => gradeFilter === 'all' || item.grade_id === gradeFilter)
-        .map((item) => [item.section_id, item.section_name])
-    ).entries()).sort((a, b) => a[1].localeCompare(b[1], 'es')),
-    [roster, gradeFilter]
-  );
   const visibleRoster = useMemo(
-    () => roster.filter((item) =>
-      (gradeFilter === 'all' || item.grade_id === gradeFilter) &&
-      (sectionFilter === 'all' || item.section_id === sectionFilter)
-    ).sort((a, b) => a.student_name.localeCompare(b.student_name, 'es')),
-    [roster, gradeFilter, sectionFilter]
+    () => roster.filter((item) => !isParent || item.enrollment_id === enrollmentId)
+      .sort((a,b) => a.student_name.localeCompare(b.student_name, 'es')),
+    [roster, isParent, enrollmentId]
   );
   const scoreMap = useMemo(
     () => new Map(scores.map((item) => [item.enrollment_id, item])),
@@ -186,7 +174,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
 
   async function handleRegister(event: React.FormEvent) {
     event.preventDefault();
-    if (!selectedBimester || selectedBimester.is_closed || !dateIsInBimester) return;
+    if (isParent || !selectedBimester || selectedBimester.is_closed || !dateIsInBimester) return;
     if (!enrollmentId || !typeId || !description.trim()) {
       setError('Selecciona al alumno, el tipo de incidencia e ingresa una descripción.');
       return;
@@ -214,6 +202,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
 
   async function handleSaveType(event: React.FormEvent) {
     event.preventDefault();
+    if (!isAdmin) return;
     const points = Number(typeForm.pointsDeducted);
     if (!typeForm.title.trim() || !Number.isFinite(points) || points <= 0 || points > 20) {
       setError('Completa el título y un descuento mayor que 0 y máximo 20.');
@@ -246,6 +235,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
   }
 
   async function handleAnnul() {
+    if (!isAdmin) return;
     if (!annullingIncident || !annulmentReason.trim()) {
       setError('Escribe el motivo de anulación.');
       return;
@@ -279,7 +269,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
       doc.setFontSize(10);
       doc.text('I.E.P. ELIAB', 14, 25);
       doc.text(`Alumno: ${student.student_name}`, 14, 34);
-      doc.text(`Grado y sección: ${student.grade_name} - ${student.section_name}`, 14, 40);
+      doc.text(`Grado: ${student.grade_name}`, 14, 40);
       doc.text(`Periodo: ${selectedBimester?.name ?? ''}`, 14, 46);
       doc.text(`Puntaje inicial: 20.00`, 14, 56);
       doc.text(`Puntos descontados: ${totals.discounted.toFixed(2)}`, 14, 62);
@@ -341,8 +331,8 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
-      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
-        <label className="text-sm font-medium text-slate-700">
+      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+        {(isAdmin || isParent) && <label className="text-sm font-medium text-slate-700">
           Bimestre
           <select value={bimesterId} onChange={(event) => {
             const next = bimesters.find((item) => item.id === event.target.value);
@@ -351,23 +341,22 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
           }} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
             {bimesters.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_closed ? ' · Cerrado' : ''}</option>)}
           </select>
-        </label>
-        <label className="text-sm font-medium text-slate-700">
-          Grado
-          <select value={gradeFilter} onChange={(event) => { setGradeFilter(event.target.value); setSectionFilter('all'); }}
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            <option value="all">Todos los grados</option>
-            {grades.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
-        <label className="text-sm font-medium text-slate-700">
-          Sección
-          <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            <option value="all">Todas las secciones</option>
-            {sections.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
+        </label>}
+        {isParent ? (
+          <label className="text-sm font-medium text-slate-700">
+            Alumno
+            <select value={enrollmentId} onChange={(event) => setEnrollmentId(event.target.value)}
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
+              {roster.map((student) => <option key={student.enrollment_id} value={student.enrollment_id}>{student.student_name}</option>)}
+            </select>
+          </label>
+        ) : (
+          <div className="sm:col-span-2">
+            <p className="text-sm font-semibold text-slate-800">Alumnos asignados</p>
+            <p className="mt-1 text-xs text-slate-500">Selecciona directamente al alumno para registrar o consultar su conducta.</p>
+          </div>
+        )}
+        {!isAdmin && !isParent && <p className="self-end text-xs text-slate-500">Bimestre activo: {selectedBimester?.name || 'No disponible'}</p>}
       </section>
 
       {isAdmin && (
@@ -420,7 +409,10 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
             </form>
           )}
 
-          <div className="mt-4 divide-y divide-slate-100">
+          <button type="button" onClick={() => setShowCatalog((value) => !value)} className="mt-4 flex min-h-10 w-full items-center justify-between rounded-lg border border-slate-200 px-3 text-left text-sm font-medium text-slate-700">
+            <span>{showCatalog ? 'Ocultar catálogo' : `Ver catálogo (${catalog.length})`}</span><span>{showCatalog ? 'Ocultar' : 'Mostrar'}</span>
+          </button>
+          {showCatalog && <div className="mt-2 divide-y divide-slate-100">
             {catalog.length === 0 ? (
               <p className="py-4 text-sm text-slate-500">El catálogo está vacío. Agrega las incidencias y define sus descuentos para habilitar el registro.</p>
             ) : catalog.map((item) => (
@@ -436,28 +428,36 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
                     active: item.active,
                   });
                   setEditingType(true);
+                  setShowCatalog(true);
                 }} className="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700">Editar</button>
               </div>
             ))}
-          </div>
+          </div>}
         </section>
       )}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
-        <h2 className="font-bold text-slate-900">Registrar incidencia</h2>
+      {!isParent && (
+      <section className="space-y-3">
+        <button type="button" onClick={() => setShowIncidentForm((value) => !value)} className="flex min-h-11 w-full items-center justify-between rounded-xl bg-[#003B82] px-4 text-left text-sm font-semibold text-white">
+          <span>Registrar incidencia</span><span>{showIncidentForm ? 'Cerrar' : '＋ Registrar'}</span>
+        </button>
+        {showIncidentForm && <div className="rounded-2xl border border-slate-200 bg-white p-5">
         {selectedBimester?.is_closed ? (
           <p className="mt-2 text-sm text-amber-800">El bimestre está cerrado. No se permiten nuevos registros.</p>
         ) : activeTypes.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">No hay incidencias activas en el catálogo. El administrador debe configurarlas primero.</p>
         ) : (
           <form onSubmit={handleRegister} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700 sm:col-span-2">Alumno
-              <select value={enrollmentId} onChange={(event) => setEnrollmentId(event.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" required>
-                <option value="">Seleccionar alumno</option>
-                {visibleRoster.map((item) => <option key={item.enrollment_id} value={item.enrollment_id}>{item.student_name} · {item.grade_name} {item.section_name}</option>)}
-              </select>
-            </label>
+            <div className="sm:col-span-2">
+              <h3 className="mb-2 text-sm font-semibold text-slate-700">Selecciona al alumno</h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {visibleRoster.map((item,index)=><button key={item.enrollment_id} type="button" aria-pressed={enrollmentId===item.enrollment_id}
+                  onClick={()=>setEnrollmentId(item.enrollment_id)}
+                  className={`flex min-h-12 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition-colors ${enrollmentId===item.enrollment_id?'border-indigo-500 bg-indigo-50 text-indigo-800 ring-2 ring-indigo-100':'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50'}`}>
+                  <span>{index+1}. {item.student_name}</span><span>{enrollmentId===item.enrollment_id?'✓':'›'}</span>
+                </button>)}
+              </div>
+            </div>
             <label className="text-sm font-medium text-slate-700">Tipo de incidencia
               <select value={typeId} onChange={(event) => setTypeId(event.target.value)}
                 className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" required>
@@ -484,7 +484,9 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
             </div>
           </form>
         )}
+        </div>}
       </section>
+      )}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         <div className="border-b border-slate-200 px-5 py-4">
@@ -492,7 +494,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
           <p className="mt-1 text-xs text-slate-500">Los descuentos se reinician en cada bimestre. Los registros anulados se conservan en el historial.</p>
         </div>
         {visibleRoster.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-slate-500">No hay alumnos disponibles para este usuario o sección.</p>
+          <p className="px-5 py-8 text-center text-sm text-slate-500">No hay alumnos disponibles para este usuario o grado.</p>
         ) : (
           <div className="divide-y divide-slate-100">
             {visibleRoster.map((student) => {
@@ -504,7 +506,7 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin }) => {
                   <summary className="flex cursor-pointer list-none flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-sm font-semibold text-slate-900">{student.student_name}</p>
-                      <p className="text-xs text-slate-500">{student.grade_name} · {student.section_name} · {totals.activeCount} vigente(s), {totals.annulledCount} anulada(s)</p>
+                      <p className="text-xs text-slate-500">{student.grade_name} · {totals.activeCount} vigente(s), {totals.annulledCount} anulada(s)</p>
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="text-sm font-bold tabular-nums text-[#003B82]">{Number(score?.current_points ?? totals.finalPoints).toFixed(2)} / 20</span>

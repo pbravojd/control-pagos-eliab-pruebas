@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ClipboardCheck, GraduationCap, ShieldCheck, BookOpen } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { AuthScreen } from './components/AuthScreen';
 import { AttendanceView } from './components/AttendanceView';
@@ -7,6 +8,8 @@ import { GradesView } from './components/GradesView';
 import { CourseAssignmentsView } from './components/CourseAssignmentsView';
 import { ParentAccessView } from './components/ParentAccessView';
 import { DashboardView } from './components/DashboardView';
+import { TeacherProfileView } from './components/TeacherProfileView';
+import { ParentTeachersView } from './components/ParentTeachersView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PaymentsQueryView } from './components/PaymentsQueryView';
 import { PendingStudentsView } from './components/PendingStudentsView';
@@ -306,7 +309,7 @@ export default function App() {
   }
 
   // If Supabase is configured, require sign-in before showing protected data
-  if (supabaseReady && !session) {
+  if (supabaseReady && (!session || (session.user.is_anonymous && userRole === null))) {
     return (
       <>
         <AuthScreen onOpenGuide={() => setGuideOpen(true)} />
@@ -383,18 +386,53 @@ export default function App() {
           </div>
         ) : (
           <>
-            {currentView === 'attendance' && <AttendanceView />}
-            {currentView === 'conduct' && <ConductView isAdmin={userRole === 'administrador'} />}
+            {currentView === 'attendance' && <AttendanceView isAdmin={userRole === 'administrador'} isParent={userRole === 'padre_de_familia'} />}
+            {currentView === 'conduct' && <ConductView isAdmin={userRole === 'administrador'} isParent={userRole === 'padre_de_familia'} />}
             {currentView === 'grades' && userRole && <GradesView role={userRole} />}
             {currentView === 'course-assignments' && userRole === 'administrador' && <CourseAssignmentsView />}
             {currentView === 'parent-access' && userRole === 'administrador' && <ParentAccessView />}
+            {currentView === 'teacher-profile' && userRole === 'docente' && <TeacherProfileView />}
+            {currentView === 'parent-teachers' && userRole === 'padre_de_familia' && <ParentTeachersView />}
 
             {currentView === 'dashboard' && userRole === 'docente' ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h2 className="text-xl font-bold text-slate-900">Área docente</h2>
-                <p className="mt-2 text-sm text-slate-600">
-                  Los módulos académicos se habilitarán cuando termine su integración y verificación.
-                </p>
+              <div className="mx-auto max-w-5xl space-y-7">
+                <header className="rounded-3xl bg-gradient-to-br from-[#0F766E] to-[#115E59] px-6 py-7 text-white shadow-sm sm:px-8">
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-100">Colegio Cristiano Eliab</p>
+                  <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Panel del docente</h1>
+                  <p className="mt-2 max-w-xl text-sm leading-6 text-teal-50">Accede rápidamente a tus herramientas de trabajo. Solo verás los salones y cursos que tienes asignados.</p>
+                </header>
+                <section>
+                  <div className="mb-4">
+                    <h2 className="text-lg font-bold text-slate-900">¿Qué deseas realizar?</h2>
+                    <p className="mt-1 text-sm text-slate-500">Selecciona una opción para continuar.</p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {[
+                      { view: 'attendance' as const, title: 'Asistencias', description: 'Registrar y consultar la asistencia diaria.', action: 'Ir a asistencias', icon: 'calendar', tone: 'emerald' },
+                      { view: 'grades' as const, title: 'Calificaciones', description: 'Registrar evaluaciones y notas de tus cursos.', action: 'Ir a calificaciones', icon: 'book', tone: 'blue' },
+                      { view: 'conduct' as const, title: 'Conducta', description: 'Registrar incidencias y consultar el historial.', action: 'Ir a conducta', icon: 'shield', tone: 'amber' },
+                    ].map((item) => (
+                      <button key={item.view} type="button" onClick={() => setCurrentView(item.view)}
+                        className="group flex min-h-[190px] flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-100 sm:p-6">
+                        <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${item.tone === 'emerald' ? 'bg-emerald-50 text-emerald-700' : item.tone === 'blue' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>
+                          {item.icon === 'calendar' ? <ClipboardCheck className="h-6 w-6" /> : item.icon === 'book' ? <GraduationCap className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
+                        </span>
+                        <span className="mt-4 text-lg font-bold text-slate-900">{item.title}</span>
+                        <span className="mt-1 text-sm leading-5 text-slate-500">{item.description}</span>
+                        <span className="mt-auto flex w-full items-center justify-between pt-5 text-sm font-bold text-teal-700">
+                          {item.action}<span aria-hidden="true" className="text-lg transition-transform group-hover:translate-x-1">→</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                <div className="flex items-start gap-3 rounded-2xl border border-teal-100 bg-teal-50/70 p-4">
+                  <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" />
+                  <div>
+                    <p className="text-sm font-semibold text-teal-900">Tu espacio de trabajo</p>
+                    <p className="mt-1 text-sm leading-5 text-teal-800">Los módulos muestran únicamente la información correspondiente a tus asignaciones. Si no aparece un salón o curso, solicita al administrador que revise tu asignación.</p>
+                  </div>
+                </div>
               </div>
             ) : currentView === 'dashboard' ? (
               <DashboardView
@@ -403,6 +441,7 @@ export default function App() {
                 students={students}
                 obligations={obligations}
                 payments={payments}
+                onCreatePayment={handleCreatePayment}
                 onNavigate={setCurrentView}
                 isPreviewMode={previewMode}
                 onLoadSampleData={handleLoadSampleData}
@@ -440,9 +479,12 @@ export default function App() {
             {currentView === 'payments' && (
               <PaymentsQueryView
                 canManagePayments={userRole === 'administrador'}
+                isParent={userRole === 'padre_de_familia'}
                 grades={grades}
                 students={students}
                 payments={payments}
+                obligations={obligations}
+                schoolYears={schoolYears}
                 onAnnulPayment={handleAnnulPayment}
               />
             )}
