@@ -371,16 +371,29 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
             </select>
           </label>
         ) : (
-          <label className="text-sm font-medium text-slate-700">
-            Salón
-            <select value={classroomFilter} onChange={(event) => {
-              setClassroomFilter(event.target.value);
-              const first = roster.find((student) => `${student.grade_id}:${student.section_id}` === event.target.value);
-              setEnrollmentId(first?.enrollment_id ?? '');
-            }} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-              {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.label}</option>)}
-            </select>
-          </label>
+          <div className="sm:col-span-2">
+            <h2 className="mb-3 text-sm font-bold text-slate-800">Selecciona el salón</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {classrooms.map((classroom,index)=>{
+                const tones=[
+                  {bg:'bg-sky-50',border:'border-sky-200',active:'border-sky-500 ring-2 ring-sky-100',text:'text-sky-800'},
+                  {bg:'bg-violet-50',border:'border-violet-200',active:'border-violet-500 ring-2 ring-violet-100',text:'text-violet-800'},
+                  {bg:'bg-emerald-50',border:'border-emerald-200',active:'border-emerald-500 ring-2 ring-emerald-100',text:'text-emerald-800'},
+                  {bg:'bg-amber-50',border:'border-amber-200',active:'border-amber-500 ring-2 ring-amber-100',text:'text-amber-800'},
+                  {bg:'bg-rose-50',border:'border-rose-200',active:'border-rose-500 ring-2 ring-rose-100',text:'text-rose-800'},
+                  {bg:'bg-teal-50',border:'border-teal-200',active:'border-teal-500 ring-2 ring-teal-100',text:'text-teal-800'}
+                ];
+                const tone=tones[index%tones.length], selected=classroomFilter===classroom.id;
+                return <button key={classroom.id} type="button" aria-pressed={selected} onClick={()=>{
+                  setClassroomFilter(classroom.id);
+                  const first=roster.find((student)=>`${student.grade_id}:${student.section_id}`===classroom.id);
+                  setEnrollmentId(first?.enrollment_id??'');
+                }} className={`flex min-h-16 items-center justify-between gap-3 rounded-2xl border p-4 text-left shadow-sm transition-all hover:shadow-md ${tone.bg} ${selected?tone.active:tone.border}`}>
+                  <span className={`font-bold ${tone.text}`}>{classroom.label}</span><span className={`text-lg font-bold ${tone.text}`}>{selected?'✓':'→'}</span>
+                </button>;
+              })}
+            </div>
+          </div>
         )}
         {!isAdmin && !isParent && <p className="self-end text-xs text-slate-500">Bimestre activo: {selectedBimester?.name || 'No disponible'}</p>}
       </section>
@@ -474,13 +487,16 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
           <p className="mt-2 text-sm text-slate-500">No hay incidencias activas en el catálogo. El administrador debe configurarlas primero.</p>
         ) : (
           <form onSubmit={handleRegister} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700 sm:col-span-2">Alumno
-              <select value={enrollmentId} onChange={(event) => setEnrollmentId(event.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" required>
-                <option value="">Seleccionar alumno</option>
-                {visibleRoster.map((item) => <option key={item.enrollment_id} value={item.enrollment_id}>{item.student_name}</option>)}
-              </select>
-            </label>
+            <div className="sm:col-span-2">
+              <h3 className="mb-2 text-sm font-semibold text-slate-700">Selecciona al alumno</h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {visibleRoster.map((item,index)=><button key={item.enrollment_id} type="button" aria-pressed={enrollmentId===item.enrollment_id}
+                  onClick={()=>setEnrollmentId(item.enrollment_id)}
+                  className={`flex min-h-12 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition-colors ${enrollmentId===item.enrollment_id?'border-indigo-500 bg-indigo-50 text-indigo-800 ring-2 ring-indigo-100':'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50'}`}>
+                  <span>{index+1}. {item.student_name}</span><span>{enrollmentId===item.enrollment_id?'✓':'›'}</span>
+                </button>)}
+              </div>
+            </div>
             <label className="text-sm font-medium text-slate-700">Tipo de incidencia
               <select value={typeId} onChange={(event) => setTypeId(event.target.value)}
                 className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm" required>
