@@ -25,10 +25,11 @@ language sql stable security definer set search_path = ''
 as $$
   select t.id, t.full_name, t.dni, t.phone, t.specialty, t.avatar_url, up.email
   from public.teachers t
-  cross join public.user_profiles up
+  join public.user_profiles up on up.id = (select auth.uid())
   where t.id = public.current_teacher_id()
-    and up.id = (select auth.uid())
-    and up.active = true and t.active = true
+    and up.role = 'docente'
+    and up.active = true
+    and t.active = true
   limit 1;
 $$;
 
