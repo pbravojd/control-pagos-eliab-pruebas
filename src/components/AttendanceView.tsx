@@ -336,13 +336,27 @@ export const AttendanceView: React.FC<{ isAdmin: boolean; isParent?: boolean }> 
       )}
 
       <section className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="text-sm font-medium text-slate-700">
-          Salón
-          <select value={classroomFilter} onChange={(event) => setClassroomFilter(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
-            {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.label}</option>)}
-          </select>
-        </label>
+        <div className="sm:col-span-2 lg:col-span-3">
+          <h2 className="mb-3 text-sm font-bold text-slate-800">Selecciona el salón</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {classrooms.map((classroom,index) => {
+              const tones=[
+                {bg:'bg-sky-50',border:'border-sky-200',active:'border-sky-500 ring-2 ring-sky-100',text:'text-sky-800'},
+                {bg:'bg-violet-50',border:'border-violet-200',active:'border-violet-500 ring-2 ring-violet-100',text:'text-violet-800'},
+                {bg:'bg-emerald-50',border:'border-emerald-200',active:'border-emerald-500 ring-2 ring-emerald-100',text:'text-emerald-800'},
+                {bg:'bg-amber-50',border:'border-amber-200',active:'border-amber-500 ring-2 ring-amber-100',text:'text-amber-800'},
+                {bg:'bg-rose-50',border:'border-rose-200',active:'border-rose-500 ring-2 ring-rose-100',text:'text-rose-800'},
+                {bg:'bg-teal-50',border:'border-teal-200',active:'border-teal-500 ring-2 ring-teal-100',text:'text-teal-800'}
+              ];
+              const tone=tones[index%tones.length];
+              const selected=classroomFilter===classroom.id;
+              return <button key={classroom.id} type="button" aria-pressed={selected} onClick={()=>setClassroomFilter(classroom.id)}
+                className={`flex min-h-16 items-center justify-between gap-3 rounded-2xl border p-4 text-left shadow-sm transition-all hover:shadow-md ${tone.bg} ${selected?tone.active:tone.border}`}>
+                <span className={`font-bold ${tone.text}`}>{classroom.label}</span><span className={`text-lg font-bold ${tone.text}`}>{selected?'✓':'→'}</span>
+              </button>;
+            })}
+          </div>
+        </div>
         {isAdmin && <label className="text-sm font-medium text-slate-700">
           Bimestre
           <select value={bimesterId} onChange={(event) => {
@@ -469,16 +483,28 @@ export const AttendanceView: React.FC<{ isAdmin: boolean; isParent?: boolean }> 
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <select value={statuses[student.enrollment_id] ?? ''}
-                    disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
-                    onChange={(event) => setStatuses((prev) => ({
-                      ...prev,
-                      [student.enrollment_id]: event.target.value as AttendanceStatus | '',
-                    }))}
-                    className={`min-h-10 w-full rounded-lg border px-3 text-sm font-semibold ${statuses[student.enrollment_id] === "presente" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : statuses[student.enrollment_id] === "tardanza" ? "border-amber-200 bg-amber-50 text-amber-800" : statuses[student.enrollment_id] === "falta" ? "border-red-200 bg-red-50 text-red-800" : statuses[student.enrollment_id] === "falta_justificada" ? "border-teal-200 bg-teal-50 text-teal-800" : "border-slate-300 bg-white text-slate-700"}`}>
-                    <option value="">Sin registrar</option>
-                    {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    {STATUS_OPTIONS.map((option) => {
+                      const selected=statuses[student.enrollment_id]===option.value;
+                      const tone=option.value==='presente'
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                        : option.value==='tardanza'
+                          ? 'border-amber-300 bg-amber-50 text-amber-800'
+                          : option.value==='falta'
+                            ? 'border-red-300 bg-red-50 text-red-800'
+                            : 'border-teal-300 bg-teal-50 text-teal-800';
+                      return <button key={option.value} type="button" aria-pressed={selected}
+                        disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
+                        onClick={()=>setStatuses((prev)=>({...prev,[student.enrollment_id]:option.value}))}
+                        className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${selected?tone:'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
+                        {option.label}
+                      </button>;
+                    })}
+                    {statuses[student.enrollment_id] && <button type="button"
+                      disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
+                      onClick={()=>setStatuses((prev)=>({...prev,[student.enrollment_id]:''}))}
+                      className="col-span-2 min-h-8 text-xs font-medium text-slate-500 underline disabled:opacity-50">Quitar selección</button>}
+                  </div>
                   <input value={notes[student.enrollment_id] ?? ''}
                     disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
                     onChange={(event) => setNotes((prev) => ({ ...prev, [student.enrollment_id]: event.target.value }))}
