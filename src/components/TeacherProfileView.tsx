@@ -5,11 +5,9 @@ import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 type TeacherProfile = {
   id: string;
   full_name: string;
-  dni: string | null;
   phone: string | null;
   specialty: string | null;
   avatar_url: string | null;
-  email: string | null;
 };
 
 export const TeacherProfileView: React.FC = () => {
@@ -122,10 +120,8 @@ export const TeacherProfileView: React.FC = () => {
           <label className="space-y-1 text-sm font-semibold text-slate-700 sm:col-span-2">Nombres y apellidos<input required minLength={3} value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 font-normal" /></label>
           <label className="space-y-1 text-sm font-semibold text-slate-700">Celular<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" maxLength={20} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 font-normal" placeholder="Número que verán las familias" /></label>
           <label className="space-y-1 text-sm font-semibold text-slate-700">Especialidad<input value={specialty} onChange={(e) => setSpecialty(e.target.value)} maxLength={120} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 font-normal" placeholder="Ej. Educación primaria" /></label>
-          <label className="space-y-1 text-sm font-semibold text-slate-700">DNI<input value={profile?.dni || ''} readOnly className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-normal text-slate-500" /></label>
-          <label className="space-y-1 text-sm font-semibold text-slate-700">Correo<input value={profile?.email || ''} readOnly className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-normal text-slate-500" /></label>
         </div>
-        <p className="text-xs text-slate-500">Tu nombre, foto, especialidad y celular podrán ser vistos por los padres de tus alumnos. El DNI y correo no se muestran en el directorio familiar.</p>
+        <p className="text-xs text-slate-500">Tu nombre, foto, especialidad y celular podrán ser vistos por los padres de tus alumnos.</p>
         <button type="submit" disabled={busy || !profile} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0F766E] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"><Save className="h-4 w-4" /> {busy ? 'Guardando...' : 'Guardar cambios'}</button>
       </form>
     </div>
