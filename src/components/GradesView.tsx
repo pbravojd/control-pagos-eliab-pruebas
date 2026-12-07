@@ -75,6 +75,12 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         if (!alive) return;
         setYearId(schoolYear.id); setYear(String(schoolYear.year)); setBimesters(periods || []); setStudents(roster);
         setAssignments(mapped);
+        if (isAdmin && mapped[0]) {
+          setAssignmentId(mapped[0].id);
+          setCourseFilter(mapped[0].course_id);
+          setGradeFilter(mapped[0].grade_id);
+          setSectionFilter(mapped[0].section_id);
+        }
         if (!isTeacher && periods?.length) {
           const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
           const currentPeriod = periods.find((item: any) => today >= item.start_date && today <= item.end_date)
@@ -471,7 +477,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
             const tones=['border-sky-200 bg-sky-50 text-sky-800','border-violet-200 bg-violet-50 text-violet-800','border-emerald-200 bg-emerald-50 text-emerald-800','border-amber-200 bg-amber-50 text-amber-800'];
             const active=['border-sky-500 bg-sky-100 ring-2 ring-sky-200','border-violet-500 bg-violet-100 ring-2 ring-violet-200','border-emerald-500 bg-emerald-100 ring-2 ring-emerald-200','border-amber-500 bg-amber-100 ring-2 ring-amber-200'];
             return <button key={b.id} type="button" aria-pressed={bimesterId===b.id}
-              onClick={()=>{setBimesterId(b.id);setCourseFilter('');setGradeFilter('');setSectionFilter('');setAssignmentId('');setEvaluationId('');setShowEvaluationForm(false);}}
+              onClick={()=>{setBimesterId(b.id);setDate(b.start_date);setCourseFilter('');setGradeFilter('');setSectionFilter('');setAssignmentId('');setEvaluationId('');setShowEvaluationForm(false);}}
               className={`min-h-14 rounded-xl border px-3 py-3 text-sm font-bold transition-all ${bimesterId===b.id?active[index%4]:tones[index%4]}`}>
               {b.name}{b.is_closed?' · Cerrado':''}
             </button>;
