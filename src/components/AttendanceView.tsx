@@ -48,6 +48,8 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [monthAction, setMonthAction] = useState<'close' | 'reopen' | null>(null);
+  const [monthReason, setMonthReason] = useState('');
 
   const selectedBimester = bimesters.find((item) => item.id === bimesterId) ?? null;
   const dateIsInBimester = !!selectedBimester &&
@@ -207,21 +209,28 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
     } finally { setSaving(false); }
   }
 
-  async function handleMonthStatus(action: 'close' | 'reopen') {
-    if (!isAdmin || !schoolYearId) return;
+  function beginMonthStatus(action: 'close' | 'reopen') {
+    if (!isAdmin || !schoolYearId || saving) return;
+    setMonthReason('');
+    setMonthAction(action);
+  }
+
+  async function confirmMonthStatus() {
+    if (!monthAction || !isAdmin || !schoolYearId || !monthReason.trim()) return;
+    const action = monthAction;
     const month = Number(attendanceDate.slice(5, 7));
-    const monthLabel = new Intl.DateTimeFormat('es-PE', { month: 'long' }).format(new Date(Number(attendanceDate.slice(0,4)), month - 1, 1));
-    const reason = window.prompt(`Indica el motivo para ${action === 'close' ? 'cerrar' : 'reabrir'} ${monthLabel}:`);
-    if (!reason?.trim()) return;
-    if (!window.confirm(`¿Confirmas ${action === 'close' ? 'cerrar' : 'reabrir'} el mes de ${monthLabel}?`)) return;
     setSaving(true); setError(null); setNotice(null);
     try {
-      await setAttendanceMonthStatus({ schoolYearId, month, action, reason: reason.trim() });
+      await setAttendanceMonthStatus({ schoolYearId, month, action, reason: monthReason.trim() });
       setMonthClosed(action === 'close');
       setNotice(action === 'close' ? 'Mes cerrado. No se podrán registrar ni modificar asistencias.' : 'Mes reabierto. Se permite nuevamente registrar y modificar asistencias.');
+      setMonthAction(null);
+      setMonthReason('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo actualizar el cierre mensual.');
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+    }
   }
 
   function downloadDailyReport() {
@@ -326,10 +335,32 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
             <p className="text-sm font-semibold text-slate-900">Cierre mensual de asistencia</p>
             <p className="text-xs text-slate-500">El cierre bloquea nuevos registros y modificaciones sin alterar los datos guardados.</p>
           </div>
-          <button type="button" disabled={saving} onClick={() => void handleMonthStatus(monthClosed ? 'reopen' : 'close')}
+          <button type="button" disabled={saving} onClick={() => beginMonthStatus(monthClosed ? 'reopen' : 'close')}
             className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">
             {monthClosed ? 'Reabrir mes' : 'Cerrar mes'}
           </button>
+        </div>
+      )}
+      {monthAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation">
+          <section role="dialog" aria-modal="true" aria-labelledby="attendance-month-dialog-title" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            <h2 id="attendance-month-dialog-title" className="text-lg font-bold text-slate-900">
+              {monthAction === 'close' ? 'Cerrar mes de asistencia' : 'Reabrir mes de asistencia'}
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              {monthAction === 'close' ? 'Al cerrar el mes, docentes y administradores no podrán registrar ni modificar asistencias de ese mes hasta que se reabra.' : 'Al reabrir el mes, se permitirá nuevamente registrar y modificar asistencias.'}
+            </p>
+            <label className="mt-4 block text-sm font-medium text-slate-700">
+              Motivo obligatorio
+              <textarea value={monthReason} onChange={(event) => setMonthReason(event.target.value)} rows={3} maxLength={500} placeholder="Escribe el motivo de esta acción" className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#003B82] focus:outline-none" />
+            </label>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" disabled={saving} onClick={() => setMonthAction(null)} className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">Cancelar</button>
+              <button type="button" disabled={saving || !monthReason.trim()} onClick={() => void confirmMonthStatus()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                {saving ? 'Procesando...' : monthAction === 'close' ? 'Confirmar cierre' : 'Confirmar reapertura'}
+              </button>
+            </div>
+          </section>
         </div>
       )}
       {selectedBimester?.is_closed && (
