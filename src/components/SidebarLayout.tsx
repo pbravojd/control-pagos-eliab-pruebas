@@ -11,6 +11,8 @@ import {
   LogOut,
   PlusCircle,
   Users,
+  UserRound,
+  ContactRound,
 } from 'lucide-react';
 import { ChristianWatermark } from './ChristianWatermark';
 import { OfficialBadge } from './OfficialBadge';
