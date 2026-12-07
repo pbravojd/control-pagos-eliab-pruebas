@@ -107,7 +107,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
             { category: 'Examen bimestral', title: 'Examen bimestral' },
           ];
           for (const assignedCourse of assignments.filter((item) => item.level_name === 'Primaria')) {
-            const { data: existing, error: existingError } = await db
+            const { data: existing, error: existingError } = await client
               .from('evaluations')
               .select('id,title,category')
               .eq('school_year_id', yearId)
