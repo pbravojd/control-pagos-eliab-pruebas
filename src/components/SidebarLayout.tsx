@@ -45,7 +45,7 @@ const NAV_ITEMS: {
   { id: 'conduct', label: 'Conducta', mobileLabel: 'Conducta', icon: ShieldCheck },
   { id: 'grades', label: 'Calificaciones', mobileLabel: 'Notas', icon: GraduationCap },
   { id: 'course-assignments', label: 'Cursos y docentes', mobileLabel: 'Cursos', icon: BookOpen },
-  { id: 'parent-access', label: 'Acceso de familias', mobileLabel: 'Familias', icon: Users },
+  { id: 'parent-access', label: 'Acceso de familias', mobileLabel: 'Familias', icon: Users },\n  { id: 'teacher-profile', label: 'Mi perfil', mobileLabel: 'Perfil', icon: UserRound },\n  { id: 'parent-teachers', label: 'Mis docentes', mobileLabel: 'Docentes', icon: ContactRound },
 ];
 
 export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
@@ -60,11 +60,11 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 }) => {
   const visibleNavItems = NAV_ITEMS.filter((item) => canAccessView(userRole, item.id) && !(userRole === 'administrador' && ['register-payment', 'students', 'pending', 'reports'].includes(item.id)));
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
-  const primaryMobileIds: AppView[] = userRole === 'docente' ? ['dashboard', 'attendance', 'grades', 'conduct'] : userRole === 'padre_de_familia' ? ['dashboard', 'payments', 'attendance', 'grades'] : ['dashboard', 'payments', 'attendance'];
+  const primaryMobileIds: AppView[] = userRole === 'docente' ? ['dashboard', 'attendance', 'grades', 'conduct'] : userRole === 'padre_de_familia' ? ['dashboard', 'payments', 'attendance', 'parent-teachers'] : ['dashboard', 'payments', 'attendance'];
   const primaryMobileItems = visibleNavItems.filter((item) => primaryMobileIds.includes(item.id));
   const secondaryMobileItems = visibleNavItems.filter((item) => !primaryMobileIds.includes(item.id));
-  const managementIds: AppView[] = ['students', 'attendance', 'grades', 'conduct', 'course-assignments'];
-  const financeIds: AppView[] = ['register-payment', 'payments', 'pending', 'reports', 'parent-access'];
+  const managementIds: AppView[] = ['students', 'attendance', 'grades', 'conduct', 'course-assignments', 'teacher-profile'];
+  const financeIds: AppView[] = ['register-payment', 'payments', 'pending', 'reports', 'parent-access', 'parent-teachers'];
   const managementItems = visibleNavItems.filter((item) => managementIds.includes(item.id));
   const financeItems = visibleNavItems.filter((item) => financeIds.includes(item.id));
   const renderNavItem = (item: typeof NAV_ITEMS[number]) => {
