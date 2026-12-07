@@ -1,3 +1,4 @@
+import { BookOpen } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
