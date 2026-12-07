@@ -4,6 +4,9 @@ import {
   BarChart3,
   CheckCircle2,
   CreditCard,
+  BookOpen,
+  GraduationCap,
+  ShieldCheck,
   PlusCircle,
   UserPlus,
   Users,
@@ -178,43 +181,56 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [current.year, payments]);
 
   if (userRole === 'padre_de_familia') {
+    const parentActions = [
+      { view: 'payments' as const, title: 'Pagos', description: 'Revisa conceptos, saldos y comprobantes.', icon: CreditCard, tone: 'emerald', action: 'Consultar pagos' },
+      { view: 'grades' as const, title: 'Calificaciones', description: 'Consulta bimestres, cursos, evaluaciones y notas publicadas.', icon: GraduationCap, tone: 'blue', action: 'Ver calificaciones' },
+      { view: 'conduct' as const, title: 'Conducta', description: 'Consulta incidencias y puntaje de conducta.', icon: ShieldCheck, tone: 'amber', action: 'Ver conducta' },
+    ];
     return (
-      <div className="mx-auto max-w-3xl space-y-6">
-        <header className="rounded-2xl bg-gradient-to-br from-[#003B82] to-[#007A94] p-6 text-white shadow-sm sm:p-8">
-          <p className="text-sm font-medium text-sky-100">Portal de familias · I.E.P. ELIAB</p>
-          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Bienvenido(a)</h1>
-          <p className="mt-2 max-w-xl text-sm text-sky-50">
-            Consulta de manera sencilla los pagos de tus hijos. Selecciona “Ver pagos” para revisar el historial completo.
-          </p>
-          <button
-            type="button"
-            onClick={() => onNavigate('payments')}
-            className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-[#003B82] hover:bg-sky-50"
-          >
-            Ver pagos
-          </button>
+      <div className="mx-auto max-w-5xl space-y-7">
+        <header className="rounded-3xl bg-gradient-to-br from-[#0F766E] to-[#115E59] px-6 py-7 text-white shadow-sm sm:px-8">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-100">Portal de familias · I.E.P. ELIAB</p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Panel de familia</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-teal-50">Selecciona una opción para consultar la información de tus hijos.</p>
         </header>
+        <section>
+          <div className="mb-4">
+            <h2 className="text-lg font-bold text-slate-900">¿Qué deseas consultar?</h2>
+            <p className="mt-1 text-sm text-slate-500">Cada módulo se abre al pulsar su botón.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {parentActions.map((item) => {
+              const Icon = item.icon;
+              return <button key={item.view} type="button" onClick={() => onNavigate(item.view)}
+                className="group flex min-h-[190px] flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-100 sm:p-6">
+                <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${item.tone === 'emerald' ? 'bg-emerald-50 text-emerald-700' : item.tone === 'blue' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>
+                  <Icon className="h-6 w-6" />
+                </span>
+                <span className="mt-4 text-lg font-bold text-slate-900">{item.title}</span>
+                <span className="mt-1 text-sm leading-5 text-slate-500">{item.description}</span>
+                <span className="mt-auto flex w-full items-center justify-between pt-5 text-sm font-bold text-teal-700">{item.action}<span aria-hidden="true" className="text-lg transition-transform group-hover:translate-x-1">→</span></span>
+              </button>;
+            })}
+          </div>
+        </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-bold text-slate-900">Hijos vinculados a tu cuenta</h2>
+          <div className="mb-3 flex items-center gap-2"><Users className="h-5 w-5 text-teal-700" /><h2 className="text-base font-bold text-slate-900">Hijos vinculados a tu cuenta</h2></div>
           {activeStudents.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-600">No hay estudiantes vinculados a esta cuenta. Comunícate con el colegio.</p>
+            <p className="text-sm text-slate-600">No hay estudiantes vinculados a esta cuenta. Comunícate con el colegio.</p>
           ) : (
-            <div className="mt-3 divide-y divide-slate-100">
+            <div className="grid gap-3 sm:grid-cols-2">
               {activeStudents.map((student) => {
                 const grade = gradeMap.get(student.grade_id);
                 const section = student.current_enrollment?.sections?.name;
-                return (
-                  <div key={student.id} className="py-3">
-                    <p className="font-semibold text-slate-900">{student.full_name}</p>
-                    <p className="mt-0.5 text-sm text-slate-500">
-                      {[grade?.name, section ? `Sección ${section}` : null].filter(Boolean).join(' · ') || 'Datos académicos disponibles en el colegio'}
-                    </p>
-                  </div>
-                );
+                return <button key={student.id} type="button" onClick={() => onNavigate('grades')} className="flex min-h-20 items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4 text-left transition-colors hover:border-teal-300 hover:bg-teal-50">
+                  <span><span className="block font-semibold text-slate-900">{student.full_name}</span><span className="mt-1 block text-sm text-slate-500">{[grade?.name, section ? `Sección ${section}` : null].filter(Boolean).join(' · ') || 'Datos académicos disponibles en el colegio'}</span></span>
+                  <span className="text-sm font-bold text-teal-700">Ver →</span>
+                </button>;
               })}
             </div>
           )}
         </section>
+        <p className="text-center text-xs text-slate-500">La cuenta familiar tiene acceso de consulta. Los registros oficiales solo pueden modificarse desde el colegio.</p>
       </div>
     );
   }
