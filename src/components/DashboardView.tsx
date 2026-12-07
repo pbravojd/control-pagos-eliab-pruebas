@@ -4,6 +4,7 @@ import {
   BarChart3,
   CheckCircle2,
   CreditCard,
+  ClipboardCheck,
   GraduationCap,
   ShieldCheck,
   PlusCircle,
@@ -182,6 +183,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   if (userRole === 'padre_de_familia') {
     const parentActions = [
       { view: 'payments' as const, title: 'Pagos', description: 'Revisa conceptos, saldos y comprobantes.', icon: CreditCard, tone: 'emerald', action: 'Consultar pagos' },
+      { view: 'attendance' as const, title: 'Asistencias', description: 'Consulta las asistencias y tardanzas registradas de tus hijos.', icon: ClipboardCheck, tone: 'emerald', action: 'Ver asistencias' },
       { view: 'grades' as const, title: 'Calificaciones', description: 'Consulta bimestres, cursos, evaluaciones y notas publicadas.', icon: GraduationCap, tone: 'blue', action: 'Ver calificaciones' },
       { view: 'conduct' as const, title: 'Conducta', description: 'Consulta incidencias y puntaje de conducta.', icon: ShieldCheck, tone: 'amber', action: 'Ver conducta' },
     ];
