@@ -33,7 +33,7 @@ function peruToday(): string {
   }).format(new Date());
 }
 
-export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
+export const AttendanceView: React.FC<{ isAdmin: boolean; isParent?: boolean }> = ({ isAdmin, isParent = false }) => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
   const [academicGrades, setAcademicGrades] = useState<AcademicGrade[]>([]);
@@ -50,8 +50,11 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
   const [notice, setNotice] = useState<string | null>(null);
   const [monthAction, setMonthAction] = useState<'close' | 'reopen' | null>(null);
   const [monthReason, setMonthReason] = useState('');
+  const [selectedParentEnrollmentId, setSelectedParentEnrollmentId] = useState('');
 
   const selectedBimester = bimesters.find((item) => item.id === bimesterId) ?? null;
+  const selectedParentStudent = roster.find((item) => item.enrollment_id === selectedParentEnrollmentId) ?? null;
+  const selectedParentStatus = selectedParentEnrollmentId ? statuses[selectedParentEnrollmentId] : '';
   const dateIsInBimester = !!selectedBimester &&
     attendanceDate >= selectedBimester.start_date &&
     attendanceDate <= selectedBimester.end_date;
@@ -72,6 +75,7 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         setSchoolYearId(year.id);
         setBimesters(periods);
         setRoster(students);
+        if (isParent && students[0]) setSelectedParentEnrollmentId(students[0].enrollment_id);
         setAcademicGrades(gradeCatalog);
         if (periods.length === 0) {
           setError('El año escolar activo todavía no tiene bimestres configurados.');
@@ -281,6 +285,40 @@ export const AttendanceView: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
 
   if (loading) {
     return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-600">Cargando asistencia...</div>;
+  }
+
+  if (isParent) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-6">
+        <header className="rounded-3xl bg-gradient-to-br from-[#0F766E] to-[#115E59] p-6 text-white shadow-sm sm:p-8">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-100">Portal de familias · I.E.P. ELIAB</p>
+          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Asistencias</h1>
+          <p className="mt-2 text-sm text-teal-50">Consulta las asistencias registradas de tus hijos.</p>
+        </header>
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+        {roster.length === 0 ? <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">No hay alumnos vinculados a esta cuenta familiar.</section> : <>
+          {roster.length > 1 && <section className="grid gap-3 sm:grid-cols-2">
+            {roster.map((student) => <button key={student.enrollment_id} type="button" onClick={() => setSelectedParentEnrollmentId(student.enrollment_id)} className={`rounded-xl border p-4 text-left transition-colors ${selectedParentEnrollmentId === student.enrollment_id ? 'border-teal-500 bg-teal-50 ring-2 ring-teal-100' : 'border-slate-200 bg-white hover:border-teal-300'}`}>
+              <span className="block font-bold text-slate-900">{student.student_name}</span>
+              <span className="mt-1 block text-sm text-slate-500">{student.grade_name} · {student.section_name}</span>
+            </button>)}
+          </section>}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div><p className="text-xs font-semibold uppercase tracking-wide text-teal-700">Alumno seleccionado</p><h2 className="mt-1 text-lg font-bold text-slate-900">{selectedParentStudent?.student_name ?? 'Selecciona a tu hijo(a)'}</h2><p className="text-sm text-slate-500">{selectedParentStudent ? `${selectedParentStudent.grade_name} · ${selectedParentStudent.section_name}` : ''}</p></div>
+              <label className="text-sm font-semibold text-slate-700">Fecha
+                <input type="date" value={attendanceDate} min={selectedBimester?.start_date} max={selectedBimester?.end_date} onChange={(event) => setAttendanceDate(event.target.value)} className="mt-1 block min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm" />
+              </label>
+            </div>
+            {!dateIsInBimester ? <p className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Selecciona una fecha dentro del bimestre.</p> : !selectedParentStatus ? <p className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No hay una asistencia registrada para esta fecha.</p> : <div className="mt-5 rounded-xl border border-slate-200 p-5">
+              <p className="text-sm text-slate-500">Estado de asistencia · {attendanceDate}</p>
+              <p className={`mt-2 text-xl font-bold ${selectedParentStatus === 'presente' ? 'text-emerald-700' : selectedParentStatus === 'tardanza' ? 'text-amber-700' : 'text-red-700'}`}>{STATUS_OPTIONS.find((option) => option.value === selectedParentStatus)?.label ?? 'Sin registro'}</p>
+            </div>}
+          </section>
+        </>}
+        <p className="text-center text-xs text-slate-500">Esta sección es solo de consulta. Los registros de asistencia los realiza el colegio.</p>
+      </div>
+    );
   }
 
   return (
