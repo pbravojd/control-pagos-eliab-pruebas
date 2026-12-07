@@ -86,25 +86,6 @@ export const ParentAccessView: React.FC = () => {
     } finally { setSaving(false); }
   }
 
-  async function regenerateCode(parent: ParentRow) {
-    if (!db) return;
-    setSaving(true); setError(''); setNotice(''); setIssuedCode('');
-    const newCode = generateAccessCode();
-    try {
-      const { error: rpcError } = await db.rpc('fn_admin_set_access_code', {
-        p_entity_type: 'padre_de_familia',
-        p_entity_id: parent.id,
-        p_code: newCode,
-      });
-      if (rpcError) throw rpcError;
-      setIssuedCode(newCode);
-      setIssuedFor(parent.full_name);
-      setNotice('Código actualizado. El código anterior ya no permite ingresar.');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo renovar el código.');
-    } finally { setSaving(false); }
-  }
-
   async function toggleParentCode(parentId: string) {
     const current = parentCodes[parentId];
     if (current?.full) { setParentCodes((prev) => ({ ...prev, [parentId]: { ...prev[parentId], full: '' } })); return; }
