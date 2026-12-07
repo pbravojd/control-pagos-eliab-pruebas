@@ -4,7 +4,6 @@ import {
   BarChart3,
   CheckCircle2,
   CreditCard,
-  BookOpen,
   GraduationCap,
   ShieldCheck,
   PlusCircle,
