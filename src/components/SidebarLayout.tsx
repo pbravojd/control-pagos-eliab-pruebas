@@ -90,7 +90,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
               I.E.P. ELIAB
             </p>
             <p className="truncate text-xs font-medium text-[#007A94]">
-              Control de Pagos
+              Gestión Escolar
             </p>
           </div>
         </div>
