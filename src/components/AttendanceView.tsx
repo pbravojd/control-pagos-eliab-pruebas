@@ -483,7 +483,7 @@ export const AttendanceView: React.FC<{ isAdmin: boolean; isParent?: boolean }> 
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-1.5">
                     {STATUS_OPTIONS.map((option) => {
                       const selected=statuses[student.enrollment_id]===option.value;
                       const tone=option.value==='presente'
@@ -496,14 +496,14 @@ export const AttendanceView: React.FC<{ isAdmin: boolean; isParent?: boolean }> 
                       return <button key={option.value} type="button" aria-pressed={selected}
                         disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
                         onClick={()=>setStatuses((prev)=>({...prev,[student.enrollment_id]:option.value}))}
-                        className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${selected?tone:'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
+                        className={`min-h-8 rounded-md border px-1.5 py-1 text-[11px] leading-tight font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${selected?tone:'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
                         {option.label}
                       </button>;
                     })}
                     {statuses[student.enrollment_id] && <button type="button"
                       disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
                       onClick={()=>setStatuses((prev)=>({...prev,[student.enrollment_id]:''}))}
-                      className="col-span-2 min-h-8 text-xs font-medium text-slate-500 underline disabled:opacity-50">Quitar selección</button>}
+                      className="col-span-2 min-h-6 text-[11px] font-medium text-slate-500 underline disabled:opacity-50">Quitar selección</button>}
                   </div>
                   <input value={notes[student.enrollment_id] ?? ''}
                     disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
