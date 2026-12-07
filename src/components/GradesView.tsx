@@ -16,6 +16,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const db = getSupabaseClient();
   const isAdmin = role === 'administrador';
   const isParent = role === 'padre_de_familia';
+  const isTeacher = role === 'docente';
   const [yearId, setYearId] = useState('');
   const [year, setYear] = useState('');
   const [bimesters, setBimesters] = useState<Bimester[]>([]);
@@ -74,13 +75,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         if (!alive) return;
         setYearId(schoolYear.id); setYear(String(schoolYear.year)); setBimesters(periods || []); setStudents(roster);
         setAssignments(mapped);
-        if (mapped[0]) {
-          setAssignmentId(mapped[0].id);
-          setCourseFilter(mapped[0].course_id);
-          setGradeFilter(mapped[0].grade_id);
-          setSectionFilter(mapped[0].section_id);
-        }
-        if (periods?.length) {
+        if (!isTeacher && periods?.length) {
           const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
           const currentPeriod = periods.find((item: any) => today >= item.start_date && today <= item.end_date)
             || periods.find((item: any) => !item.is_closed)
@@ -469,13 +464,27 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
     <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
       {(isAdmin || isParent) && <label className="text-sm font-medium text-slate-700">Bimestre<select value={bimesterId} onChange={(e)=>setBimesterId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">{bimesters.map((b)=><option key={b.id} value={b.id}>{b.name}{b.is_closed?' · Cerrado':''}</option>)}</select></label>}
+      {isTeacher && <div className="sm:col-span-2 lg:col-span-3">
+        <h2 className="mb-3 text-sm font-bold text-slate-800">1. Elige el bimestre</h2>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {bimesters.map((b,index)=>{
+            const tones=['border-sky-200 bg-sky-50 text-sky-800','border-violet-200 bg-violet-50 text-violet-800','border-emerald-200 bg-emerald-50 text-emerald-800','border-amber-200 bg-amber-50 text-amber-800'];
+            const active=['border-sky-500 bg-sky-100 ring-2 ring-sky-200','border-violet-500 bg-violet-100 ring-2 ring-violet-200','border-emerald-500 bg-emerald-100 ring-2 ring-emerald-200','border-amber-500 bg-amber-100 ring-2 ring-amber-200'];
+            return <button key={b.id} type="button" aria-pressed={bimesterId===b.id}
+              onClick={()=>{setBimesterId(b.id);setCourseFilter('');setGradeFilter('');setSectionFilter('');setAssignmentId('');setEvaluationId('');setShowEvaluationForm(false);}}
+              className={`min-h-14 rounded-xl border px-3 py-3 text-sm font-bold transition-all ${bimesterId===b.id?active[index%4]:tones[index%4]}`}>
+              {b.name}{b.is_closed?' · Cerrado':''}
+            </button>;
+          })}
+        </div>
+      </div>}
       {!isParent && (isAdmin ? <>
         <label className="text-sm font-medium text-slate-700">Curso<select value={courseFilter} onChange={(e)=>{const nextCourse=e.target.value;const first=assignments.find((item)=>item.course_id===nextCourse);setCourseFilter(nextCourse);setGradeFilter(first?.grade_id||'');setSectionFilter(first?.section_id||'');setAssignmentId(first?.id||'');setEvaluationId('');}} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">Seleccionar curso</option>{courseOptions.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="text-sm font-medium text-slate-700">Grado<select value={gradeFilter} onChange={(e)=>{const nextGrade=e.target.value;const first=assignments.find((item)=>item.course_id===courseFilter&&item.grade_id===nextGrade);setGradeFilter(nextGrade);setSectionFilter(first?.section_id||'');setAssignmentId(first?.id||'');setEvaluationId('');}} disabled={!courseFilter} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 disabled:bg-slate-100"><option value="">Seleccionar grado</option>{gradeOptions.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {sectionOptions.length>1 && <label className="text-sm font-medium text-slate-700">Salón<select value={sectionFilter} onChange={(e)=>{setSectionFilter(e.target.value);const next=sectionOptions.find((item)=>item.section_id===e.target.value);setAssignmentId(next?.id||'');setEvaluationId('');}} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">{sectionOptions.map((item)=><option key={item.id} value={item.section_id}>{item.section_name}</option>)}</select></label>}
       </> : <div className="sm:col-span-2 lg:col-span-3 space-y-5">
-        <div>
-          <div className="mb-3"><h2 className="text-base font-bold text-slate-900">Mis cursos</h2><p className="mt-1 text-sm text-slate-500">Selecciona el curso en el que deseas registrar o consultar notas.</p></div>
+        {bimesterId && <div>
+          <div className="mb-3"><h2 className="text-base font-bold text-slate-900">2. Elige uno de tus cursos</h2><p className="mt-1 text-sm text-slate-500">Se muestran los cursos que tienes asignados este año.</p></div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {courseOptions.map((item,index)=>{
               const tones=[
@@ -490,7 +499,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
               const selected=courseFilter===item.id;
               const assignedCount=assignments.filter((a)=>a.course_id===item.id).length;
               return <button key={item.id} type="button" aria-pressed={selected}
-                onClick={()=>{const first=assignments.find((a)=>a.course_id===item.id);setCourseFilter(item.id);setGradeFilter(first?.grade_id||'');setSectionFilter(first?.section_id||'');setAssignmentId(first?.id||'');setEvaluationId('');}}
+                onClick={()=>{setCourseFilter(item.id);setGradeFilter('');setSectionFilter('');setAssignmentId('');setEvaluationId('');setShowEvaluationForm(false);}}
                 className={`flex min-h-24 items-center gap-3 rounded-2xl border p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200 ${tone.bg} ${selected?tone.active:tone.border}`}>
                 <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tone.icon}`}><BookOpen className="h-5 w-5"/></span>
                 <span className="min-w-0 flex-1"><span className={`block font-bold ${tone.text}`}>{item.name}</span><span className="mt-1 block text-xs text-slate-500">{assignedCount} salón(es) asignado(s)</span></span>
@@ -498,17 +507,17 @@ export const GradesView: React.FC<Props> = ({ role }) => {
               </button>;
             })}
           </div>
-        </div>
-        {courseFilter && <div>
-          <h3 className="mb-3 text-sm font-bold text-slate-800">Selecciona el grado</h3>
+        </div>}
+        {bimesterId && courseFilter && <div>
+          <h3 className="mb-3 text-sm font-bold text-slate-800">3. Elige el grado</h3>
           <div className="flex flex-wrap gap-2">
             {gradeOptions.map((item)=> <button key={item.id} type="button" aria-pressed={gradeFilter===item.id}
-              onClick={()=>{const first=assignments.find((a)=>a.course_id===courseFilter&&a.grade_id===item.id);setGradeFilter(item.id);setSectionFilter(first?.section_id||'');setAssignmentId(first?.id||'');setEvaluationId('');}}
+              onClick={()=>{const matches=assignments.filter((a)=>a.course_id===courseFilter&&a.grade_id===item.id);const first=matches.length===1?matches[0]:null;setGradeFilter(item.id);setSectionFilter(first?.section_id||'');setAssignmentId(first?.id||'');setEvaluationId('');setShowEvaluationForm(false);}}
               className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${gradeFilter===item.id?'border-indigo-600 bg-indigo-600 text-white shadow-sm':'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'}`}>{item.name}</button>)}
           </div>
         </div>}
-        {courseFilter && gradeFilter && sectionOptions.length>0 && <div>
-          <h3 className="mb-3 text-sm font-bold text-slate-800">Selecciona el salón</h3>
+        {courseFilter && gradeFilter && sectionOptions.length>1 && <div>
+          <h3 className="mb-3 text-sm font-bold text-slate-800">Elige el salón</h3>
           <div className="flex flex-wrap gap-2">
             {sectionOptions.map((item)=> <button key={item.id} type="button" aria-pressed={sectionFilter===item.section_id}
               onClick={()=>{setSectionFilter(item.section_id);setAssignmentId(item.id);setEvaluationId('');}}
@@ -516,9 +525,14 @@ export const GradesView: React.FC<Props> = ({ role }) => {
           </div>
         </div>}
       </div>)}
-      <label className="text-sm font-medium text-slate-700">Evaluación<select value={evaluationId} onChange={(e)=>setEvaluationId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">Seleccionar evaluación</option>{activeEvaluations.map((e)=><option key={e.id} value={e.id}>{e.category+' · '+e.title}</option>)}</select></label>
+      {(!isTeacher || !!assignment) && <label className="text-sm font-medium text-slate-700">Evaluación<select value={evaluationId} onChange={(e)=>setEvaluationId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">Seleccionar evaluación</option>{activeEvaluations.map((e)=><option key={e.id} value={e.id}>{e.category+' · '+e.title}</option>)}</select></label>}
       {!isParent && !isAdmin && <p className="self-end text-xs text-slate-500">Bimestre activo: {bimester?.name || 'No disponible'}</p>}
     </section>
+    {isTeacher && !bimesterId && <p className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800">Selecciona primero un bimestre para mostrar tus cursos.</p>}
+    {isTeacher && bimesterId && !courseFilter && <p className="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-800">Ahora elige uno de tus cursos para continuar.</p>}
+    {isTeacher && courseFilter && !gradeFilter && <p className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800">Selecciona el grado para cargar la lista de alumnos y sus notas.</p>}
+    {isTeacher && gradeFilter && !assignment && sectionOptions.length>1 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Selecciona el salón para mostrar a los alumnos.</p>}
+    {(!isTeacher || !!assignment) && <>
     {bimester?.is_closed && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Bimestre cerrado. Para corregir notas, el administrador debe reabrirlo.</div>}
     {isAdmin && bimester && <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
       <div><h2 className="text-sm font-bold text-slate-900">Administración del bimestre</h2><p className="mt-1 text-xs text-slate-500">El cierre verifica que los cursos y alumnos tengan sus calificaciones registradas.</p></div>
@@ -582,5 +596,6 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         </table></div>}
     </section>}
     <div className="flex justify-end"><button type="button" disabled={!reportEvaluations.length} onClick={()=>void downloadPdf()} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 disabled:opacity-50">Descargar reporte general PDF</button></div>
+    </>}
   </div>;
 };
