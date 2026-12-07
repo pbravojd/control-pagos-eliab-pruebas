@@ -40,7 +40,6 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
 }) => {
   const current = getCurrentPeruMonthYear();
   const [searchQuery, setSearchQuery] = useState('');
-  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [gradeFilter, setGradeFilter] = useState('all');
   const [conceptFilter, setConceptFilter] = useState('all');
   const [monthFilter, setMonthFilter] = useState<string>('all');
@@ -326,7 +325,7 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">Consulta de pagos</h2>
           <p className="mt-1 text-sm text-slate-600">
-            Busca por alumno o número de operación. Usa «Más filtros» para afinar la consulta. Los pagos anulados conservan su motivo.
+            Busca por alumno, número de operación o utiliza los filtros de grado, concepto, mes, año, método y estado. Los pagos anulados conservan su motivo.
           </p>
         </div>
         <div className="text-left sm:text-right">
@@ -352,14 +351,7 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
           />
         </div>
 
-        <div className="flex items-center justify-between sm:col-span-2 lg:col-span-5">
-          <p className="text-xs text-slate-500">Filtros adicionales</p>
-          <button type="button" onClick={() => setShowMoreFilters((value) => !value)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-[#003B82] hover:bg-slate-50">
-            {showMoreFilters ? 'Ocultar filtros' : 'Más filtros'}
-          </button>
-        </div>
-        {showMoreFilters && (
-          <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-7 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-7 lg:grid-cols-5">
                     <select
                       aria-label="Filtrar por grado"
                       value={gradeFilter}
@@ -457,8 +449,7 @@ export const PaymentsQueryView: React.FC<PaymentsQueryViewProps> = ({
                         <option value="anulado">Anulados</option>
                       </select>
                     </div>
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Results Table */}
