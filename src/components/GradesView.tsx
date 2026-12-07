@@ -166,7 +166,9 @@ export const GradesView: React.FC<Props> = ({ role }) => {
           setEvaluationId('');
         }
       } catch (e) {
-        if (alive) setError(e instanceof Error ? e.message : 'No se pudieron preparar las evaluaciones del bimestre.');
+        const detail = e && typeof e === 'object' && 'message' in e ? String((e as any).message) : e instanceof Error ? e.message : 'Error desconocido al preparar las evaluaciones.';
+        const code = e && typeof e === 'object' && 'code' in e ? ` (código ${(e as any).code})` : '';
+        if (alive) setError(`No se pudieron preparar las evaluaciones del bimestre: ${detail}${code}`);
       }
     }
     void loadAndPrepareEvaluations();
