@@ -3,8 +3,9 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { getSupabaseClient } from '../lib/supabase';
 
+const CATEGORIES = ['Prácticas', 'Tareas', 'Participación', 'Exámenes', 'Exposición', 'Proyectos'];
 type Props = { role: 'administrador' | 'docente' | 'padre_de_familia' };
-type Assignment = { id: string; school_year_id: string; grade_id: string; section_id: string; course_id: string; grade_name: string; level_name: string; section_name: string; course_name: string };
+type Assignment = { id: string; school_year_id: string; grade_id: string; section_id: string; course_id: string; grade_name: string; section_name: string; course_name: string };
 type StudentRow = { enrollment_id: string; student_id: string; grade_id: string; section_id: string; student_name: string; grade_name: string; section_name: string };
 type Evaluation = { id: string; title: string; category: string; evaluation_date: string; course_id: string; grade_id: string; section_id: string; teacher_assignment_id: string };
 type Bimester = { id: string; name: string; start_date: string; end_date: string; is_closed: boolean };
@@ -32,10 +33,14 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const [averages, setAverages] = useState<Record<string,{average:number|null;status:string}>>({});
   const [annualRows, setAnnualRows] = useState<AnnualAverageRow[]>([]);
   const [courseNames, setCourseNames] = useState<Record<string,string>>({});
+  const [category, setCategory] = useState('Prácticas');
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().slice(0,10));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [showEvaluationForm, setShowEvaluationForm] = useState(false);
   const bimester = bimesters.find((b) => b.id === bimesterId) || null;
   const assignment = assignments.find((a) => a.id === assignmentId) || null;
   const courseOptions = Array.from(new Map(assignments.map((item) => [item.course_id, { id: item.course_id, name: item.course_name }] as const)).values()).sort((a,b) => a.name.localeCompare(b.name, 'es'));
@@ -59,10 +64,10 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         let mapped: Assignment[] = [];
         if (!isParent) {
           const { data: assigned, error: aErr } = await db.from('teacher_assignments').select('id,school_year_id,grade_id,section_id,course_id,teachers(full_name),sections(name),courses(name)').eq('school_year_id',schoolYear.id).eq('active',true);
-          const { data: gradeCatalog, error: gradeCatalogError } = await db.from('grades').select('id,name,levels(name)');
+          const { data: gradeCatalog, error: gradeCatalogError } = await db.from('grades').select('id,name');
           if (gradeCatalogError) throw gradeCatalogError;
           if (aErr) throw aErr;
-          mapped = (assigned || []).map((a:any) => { const grade:any = gradeCatalog?.find((g:any)=>g.id===a.grade_id); const levelRelation = grade?.levels; const level = Array.isArray(levelRelation) ? levelRelation[0] : levelRelation; return { id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:grade?.name || '', level_name:level?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }; });
+          mapped = (assigned || []).map((a:any) => ({ id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }));
         }
         if (!alive) return;
         setYearId(schoolYear.id); setYear(String(schoolYear.year)); setBimesters(periods || []); setStudents(roster);
@@ -89,91 +94,13 @@ export const GradesView: React.FC<Props> = ({ role }) => {
 
   useEffect(() => {
     if (!db || !yearId || !bimesterId) return;
-    const client = db;
-    let alive = true;
-    async function loadAndPrepareEvaluations() {
-      try {
-        if (!isParent && bimester && !bimester.is_closed && assignments.some((item) => item.level_name === 'Primaria')) {
-          const templates = [
-            ...Array.from({ length: 7 }, (_, index) => ({
-              category: 'Práctica en clase',
-              title: `Capítulo ${index + 1} - Práctica en clase`,
-            })),
-            ...Array.from({ length: 7 }, (_, index) => ({
-              category: 'Tarea para casa',
-              title: `Capítulo ${index + 1} - Tarea para casa`,
-            })),
-            { category: 'Repaso bimestral', title: 'Repaso bimestral' },
-            { category: 'Examen bimestral', title: 'Examen bimestral' },
-          ];
-          for (const assignedCourse of assignments.filter((item) => item.level_name === 'Primaria')) {
-            const { data: existing, error: existingError } = await client
-              .from('evaluations')
-              .select('id,title,category')
-              .eq('school_year_id', yearId)
-              .eq('bimester_id', bimesterId)
-              .eq('teacher_assignment_id', assignedCourse.id)
-              .eq('active', true);
-            if (existingError) throw existingError;
-            const current = [...(existing || [])] as Array<{id:string;title:string;category:string}>;
-            // Conserva la evaluación de prueba ya creada y su nota, convirtiéndola
-            // en la primera práctica del nuevo esquema cuando aún no existe esa práctica.
-            const hasFirstPractice = current.some((item) =>
-              item.category === 'Práctica en clase' && item.title === 'Capítulo 1 - Práctica en clase'
-            );
-            const legacyPractice = current.find((item) =>
-              item.category === 'Prácticas' && item.title.trim().toLowerCase() === 'práctica 1'
-            );
-            if (!hasFirstPractice && legacyPractice) {
-              const { error: renameError } = await client.from('evaluations')
-                .update({ category: 'Práctica en clase', title: 'Capítulo 1 - Práctica en clase' })
-                .eq('id', legacyPractice.id);
-              if (renameError) throw renameError;
-              legacyPractice.category = 'Práctica en clase';
-              legacyPractice.title = 'Capítulo 1 - Práctica en clase';
-            }
-            const missing = templates.filter((template) => !current.some((item) =>
-              item.category === template.category && item.title === template.title
-            ));
-            if (missing.length) {
-              const { data: auth } = await client.auth.getUser();
-              if (!auth.user) throw new Error('La sesión ha vencido.');
-              const { error: insertError } = await client.from('evaluations').insert(missing.map((template) => ({
-                teacher_assignment_id: assignedCourse.id,
-                school_year_id: yearId,
-                grade_id: assignedCourse.grade_id,
-                section_id: assignedCourse.section_id,
-                course_id: assignedCourse.course_id,
-                bimester_id: bimesterId,
-                title: template.title,
-                category: template.category,
-                weight: 1,
-                evaluation_date: bimester.start_date,
-                active: true,
-                created_by: auth.user.id,
-              })));
-              if (insertError) throw insertError;
-            }
-          }
-        }
-        const { data, error: loadError } = await client.from('evaluations')
-          .select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id')
-          .eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true)
-          .order('evaluation_date').order('title');
-        if (loadError) throw loadError;
-        if (alive) {
-          setEvaluations((data || []) as Evaluation[]);
-          setEvaluationId('');
-        }
-      } catch (e) {
-        const detail = e && typeof e === 'object' && 'message' in e ? String((e as any).message) : e instanceof Error ? e.message : 'Error desconocido al preparar las evaluaciones.';
-        const code = e && typeof e === 'object' && 'code' in e ? ` (código ${(e as any).code})` : '';
-        if (alive) setError(`No se pudieron preparar las evaluaciones del bimestre: ${detail}${code}`);
-      }
-    }
-    void loadAndPrepareEvaluations();
-    return () => { alive = false; };
-  }, [yearId,bimesterId,assignmentId,assignments,bimester?.is_closed,isParent]);
+    db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id')
+      .eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date')
+      .then(({data,error:err}) => {
+        if (err) setError(err.message);
+        else { setEvaluations((data || []) as Evaluation[]); setEvaluationId(''); }
+      });
+  }, [yearId,bimesterId]);
 
 
   useEffect(() => {
@@ -199,7 +126,8 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     if (!client) return;
     let alive = true;
     async function loadParentGrades() {
-      setError('');      const childEvaluations = evaluations.filter((item) =>
+      setError('');
+      const childEvaluations = evaluations.filter((item) =>
         item.grade_id === selected!.grade_id && item.section_id === selected!.section_id
       );
       if (!childEvaluations.length) {
@@ -323,23 +251,23 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     }
   }, [evaluationId]);
 
-  async function updateEvaluationDate(evaluationIdToUpdate: string, nextDate: string) {
-    if (!db || !bimester || bimester.is_closed || !nextDate) return;
-    if (nextDate < bimester.start_date || nextDate > bimester.end_date) {
-      setError('La fecha debe estar dentro del bimestre.');
-      return;
-    }
-    setError(''); setNotice('');
-    const { error: updateError } = await db.from('evaluations')
-      .update({ evaluation_date: nextDate }).eq('id', evaluationIdToUpdate);
-    if (updateError) {
-      setError(updateError.message);
-      return;
-    }
-    setEvaluations((current) => current.map((item) =>
-      item.id === evaluationIdToUpdate ? { ...item, evaluation_date: nextDate } : item
-    ));
-    setNotice('Fecha de evaluación actualizada.');
+  async function addEvaluation() {
+    if (!db || !assignment || !bimester || bimester.is_closed || !title.trim()) return;
+    setSaving(true); setError(''); setNotice('');
+    try {
+      const { data: auth } = await db.auth.getUser();
+      if (!auth.user) throw new Error('La sesión ha vencido.');
+      const { data, error:err } = await db.from('evaluations').insert({
+        teacher_assignment_id:assignment.id, school_year_id:yearId, grade_id:assignment.grade_id,
+        section_id:assignment.section_id, course_id:assignment.course_id, bimester_id:bimesterId,
+        title:title.trim(), category, weight:1, evaluation_date:date, active:true, created_by:auth.user.id
+      }).select('id').single();
+      if (err) throw err;
+      setTitle(''); setEvaluationId(data.id); setNotice('Evaluación agregada.');
+      const { data: fresh } = await db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id').eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date');
+      setEvaluations((fresh || []) as Evaluation[]);
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo agregar la evaluación.'); }
+    finally { setSaving(false); }
   }
 
   async function saveScores() {
@@ -398,7 +326,8 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       ? 'No se podrán modificar notas ni asistencias hasta reabrirlo.'
       : 'Los docentes podrán volver a registrar y corregir información.';
     if (!window.confirm('¿Confirmas ' + verb + ' el bimestre ' + bimester.name + '? ' + warning)) return;
-    setSaving(true); setError(''); setNotice('');    try {
+    setSaving(true); setError(''); setNotice('');
+    try {
       const { error: rpcError } = await db.rpc(
         action === 'close' ? 'fn_close_bimester' : 'fn_reopen_bimester',
         { p_bimester_id: bimester.id, p_reason: reason.trim() }
@@ -516,7 +445,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   }
 
   return <div className="space-y-6">
-    <header><h1 className="text-2xl font-bold text-slate-900">Calificaciones</h1><p className="mt-1 text-sm text-slate-600">7 capítulos (práctica y tarea), repaso y examen bimestral · 16 notas por curso · Escala de 0 a 20 · Promedio simple.</p></header>
+    <header><h1 className="text-2xl font-bold text-slate-900">Calificaciones</h1><p className="mt-1 text-sm text-slate-600">Registro por curso y bimestre · Escala de 0 a 20 · Promedio simple de las evaluaciones.</p></header>
     {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
     {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
     <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -536,13 +465,19 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         ? <button type="button" disabled={saving} onClick={()=>void changeBimesterStatus('reopen')} className="min-h-10 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 disabled:opacity-50">Reabrir bimestre</button>
         : <button type="button" disabled={saving || assignments.length === 0} onClick={()=>void changeBimesterStatus('close')} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Cerrar bimestre</button>}
     </section>}
-    {!isParent && assignment && <section className="rounded-2xl border border-slate-200 bg-white p-4">
-      <h2 className="text-sm font-bold text-slate-900">Estructura de calificaciones del bimestre</h2>
-      <p className="mt-1 text-xs text-slate-600">7 capítulos con práctica en clase y tarea para casa, más repaso y examen bimestral. Las 16 evaluaciones se generan automáticamente.</p>
-      <p className="mt-2 text-xs font-medium text-slate-700">Selecciona cada evaluación para registrar las notas. Puedes ajustar su fecha dentro del periodo.</p>
+    {!isParent && assignment && !bimester?.is_closed && <section className="space-y-3">
+      <button type="button" onClick={() => setShowEvaluationForm((value) => !value)} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-left text-sm font-semibold text-slate-700">
+        <span>Agregar una evaluación</span><span>{showEvaluationForm ? 'Cancelar' : '＋ Agregar'}</span>
+      </button>
+      {showEvaluationForm && <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+      <label className="text-sm font-medium text-slate-700">Categoría<select value={category} onChange={(e)=>setCategory(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3">{CATEGORIES.map((c)=><option key={c}>{c}</option>)}</select></label>
+      <label className="text-sm font-medium text-slate-700 sm:col-span-2">Nombre<input value={title} onChange={(e)=>setTitle(e.target.value)} placeholder="Ej. Práctica 1" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
+      <label className="text-sm font-medium text-slate-700">Fecha<input type="date" min={bimester?.start_date} max={bimester?.end_date} value={date} onChange={(e)=>setDate(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
+      <div className="sm:col-span-2"><button type="button" disabled={saving || !title.trim()} onClick={()=>void addEvaluation()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Guardar evaluación</button></div>
+      </div>}
     </section>}
     {evaluation && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h2 className="font-bold text-slate-900">{evaluation.category+' · '+evaluation.title}</h2><p className="text-xs text-slate-500">{roster.length} alumno(s)</p>{!isParent && <label className="mt-2 block text-xs font-medium text-slate-600">Fecha de evaluación<input type="date" min={bimester?.start_date} max={bimester?.end_date} value={evaluation.evaluation_date} disabled={!!bimester?.is_closed} onChange={(e)=>void updateEvaluationDate(evaluation.id,e.target.value)} className="ml-2 min-h-9 rounded-lg border border-slate-300 px-2 text-sm"/></label>}</div>{!isParent && !bimester?.is_closed && <button type="button" disabled={saving} onClick={()=>void saveScores()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">{saving?'Guardando...':'Guardar notas'}</button>}</div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h2 className="font-bold text-slate-900">{evaluation.category+' · '+evaluation.title}</h2><p className="text-xs text-slate-500">{roster.length} alumno(s)</p></div>{!isParent && !bimester?.is_closed && <button type="button" disabled={saving} onClick={()=>void saveScores()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">{saving?'Guardando...':'Guardar notas'}</button>}</div>
       <div className="divide-y divide-slate-100">{roster.map((s,i)=><div key={s.enrollment_id} className="grid grid-cols-[32px_minmax(0,1fr)_100px] items-center gap-3 px-4 py-3"><span className="text-xs text-slate-400">{i+1}</span><div><p className="text-sm font-semibold text-slate-900">{s.student_name}</p><p className="text-xs text-slate-500">{s.grade_name} · Promedio: {averages[s.enrollment_id]?.status === 'calculado' ? Number(averages[s.enrollment_id].average).toFixed(2) : 'Pendiente'}</p></div><input aria-label={'Nota de '+s.student_name} type="number" min="0" max="20" step="0.01" value={scores[s.enrollment_id]||''} disabled={isParent||!!bimester?.is_closed} onChange={(e)=>setScores((old)=>({...old,[s.enrollment_id]:e.target.value}))} className={`min-h-10 w-full rounded-lg border px-2 text-center text-sm font-semibold tabular-nums disabled:bg-slate-100 ${!scores[s.enrollment_id] ? "border-slate-300 bg-white text-slate-700" : Number(scores[s.enrollment_id]) >= 13.5 ? "border-emerald-200 bg-emerald-50 text-emerald-800" : Number(scores[s.enrollment_id]) >= 11 ? "border-amber-200 bg-amber-50 text-amber-800" : "border-red-200 bg-red-50 text-red-800"}`}/></div>)}</div>
     </section>}
     {!isParent && assignments.length===0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Aún no hay cursos ni asignaciones docentes. El administrador debe configurarlos antes de registrar notas.</div>}
