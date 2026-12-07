@@ -45,7 +45,9 @@ const NAV_ITEMS: {
   { id: 'conduct', label: 'Conducta', mobileLabel: 'Conducta', icon: ShieldCheck },
   { id: 'grades', label: 'Calificaciones', mobileLabel: 'Notas', icon: GraduationCap },
   { id: 'course-assignments', label: 'Cursos y docentes', mobileLabel: 'Cursos', icon: BookOpen },
-  { id: 'parent-access', label: 'Acceso de familias', mobileLabel: 'Familias', icon: Users },\n  { id: 'teacher-profile', label: 'Mi perfil', mobileLabel: 'Perfil', icon: UserRound },\n  { id: 'parent-teachers', label: 'Mis docentes', mobileLabel: 'Docentes', icon: ContactRound },
+  { id: 'parent-access', label: 'Acceso de familias', mobileLabel: 'Familias', icon: Users },
+  { id: 'teacher-profile', label: 'Mi perfil', mobileLabel: 'Perfil', icon: UserRound },
+  { id: 'parent-teachers', label: 'Mis docentes', mobileLabel: 'Docentes', icon: ContactRound },
 ];
 
 export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
