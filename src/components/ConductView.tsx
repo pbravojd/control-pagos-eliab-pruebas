@@ -16,7 +16,6 @@ import {
   fetchActiveSchoolYear,
   fetchAcademicBimesters,
   fetchAttendanceRoster,
-  fetchAcademicGrades,
   type AcademicBimester,
   type AttendanceRosterStudent,
 } from '../lib/academicService';
@@ -56,7 +55,6 @@ function makeCode(title: string, category: ConductCategory): string {
 export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) => {
   const [bimesters, setBimesters] = useState<AcademicBimester[]>([]);
   const [roster, setRoster] = useState<AttendanceRosterStudent[]>([]);
-  const [academicGrades, setAcademicGrades] = useState<Array<{id:string;name:string;sort_order:number;level_order:number;level_name:string}>>([]);
   const [catalog, setCatalog] = useState<ConductIncidentType[]>([]);
   const [scores, setScores] = useState<ConductScore[]>([]);
   const [incidents, setIncidents] = useState<ConductIncident[]>([]);
@@ -98,18 +96,14 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
       setError(null);
       try {
         const year = await fetchActiveSchoolYear();
-        const [periods, students, types, gradeCatalog] = await Promise.all([
+        const [periods, students, types] = await Promise.all([
           fetchAcademicBimesters(year.id),
           fetchAttendanceRoster(year.id),
           isParent ? Promise.resolve([]) : fetchConductCatalog(!isAdmin),
-          fetchAcademicGrades(),
         ]);
         if (!active) return;
         setBimesters(periods);
         setRoster(students);
-        const visibleGradeCatalog = isAdmin ? gradeCatalog : gradeCatalog.filter((grade) => students.some((student) => student.grade_id === grade.id));
-        setAcademicGrades(visibleGradeCatalog);
-        setClassroomFilter(students[0] ? `${students[0].grade_id}:${students[0].section_id}` : '');
         setCatalog(types);
         if (periods.length === 0) {
           setError('El año escolar activo todavía no tiene bimestres configurados.');
@@ -158,24 +152,10 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
     return () => { active = false; };
   }, [bimesterId]);
 
-  const classrooms = useMemo(() => {
-    const unique = new Map<string, { id: string; label: string }>();
-    roster.forEach((student) => {
-      const grade = academicGrades.find((item) => item.id === student.grade_id);
-      const id = `${student.grade_id}:${student.section_id}`;
-      if (!unique.has(id)) unique.set(id, {
-        id,
-        label: `${grade?.level_name ? grade.level_name + ' · ' : ''}${student.grade_name} · ${student.section_name}`,
-      });
-    });
-    return Array.from(unique.values()).sort((a,b) => a.label.localeCompare(b.label, 'es'));
-  }, [roster, academicGrades]);
   const visibleRoster = useMemo(
-    () => roster.filter((item) => isParent
-      ? item.enrollment_id === enrollmentId
-      : classroomFilter === '' || `${item.grade_id}:${item.section_id}` === classroomFilter)
+    () => roster.filter((item) => !isParent || item.enrollment_id === enrollmentId)
       .sort((a,b) => a.student_name.localeCompare(b.student_name, 'es')),
-    [roster, classroomFilter, isParent, enrollmentId]
+    [roster, isParent, enrollmentId]
   );
   const scoreMap = useMemo(
     () => new Map(scores.map((item) => [item.enrollment_id, item])),
@@ -372,27 +352,8 @@ export const ConductView: React.FC<ConductViewProps> = ({ isAdmin, isParent }) =
           </label>
         ) : (
           <div className="sm:col-span-2">
-            <h2 className="mb-3 text-sm font-bold text-slate-800">Selecciona el salón</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {classrooms.map((classroom,index)=>{
-                const tones=[
-                  {bg:'bg-sky-50',border:'border-sky-200',active:'border-sky-500 ring-2 ring-sky-100',text:'text-sky-800'},
-                  {bg:'bg-violet-50',border:'border-violet-200',active:'border-violet-500 ring-2 ring-violet-100',text:'text-violet-800'},
-                  {bg:'bg-emerald-50',border:'border-emerald-200',active:'border-emerald-500 ring-2 ring-emerald-100',text:'text-emerald-800'},
-                  {bg:'bg-amber-50',border:'border-amber-200',active:'border-amber-500 ring-2 ring-amber-100',text:'text-amber-800'},
-                  {bg:'bg-rose-50',border:'border-rose-200',active:'border-rose-500 ring-2 ring-rose-100',text:'text-rose-800'},
-                  {bg:'bg-teal-50',border:'border-teal-200',active:'border-teal-500 ring-2 ring-teal-100',text:'text-teal-800'}
-                ];
-                const tone=tones[index%tones.length], selected=classroomFilter===classroom.id;
-                return <button key={classroom.id} type="button" aria-pressed={selected} onClick={()=>{
-                  setClassroomFilter(classroom.id);
-                  const first=roster.find((student)=>`${student.grade_id}:${student.section_id}`===classroom.id);
-                  setEnrollmentId(first?.enrollment_id??'');
-                }} className={`flex min-h-16 items-center justify-between gap-3 rounded-2xl border p-4 text-left shadow-sm transition-all hover:shadow-md ${tone.bg} ${selected?tone.active:tone.border}`}>
-                  <span className={`font-bold ${tone.text}`}>{classroom.label}</span><span className={`text-lg font-bold ${tone.text}`}>{selected?'✓':'→'}</span>
-                </button>;
-              })}
-            </div>
+            <p className="text-sm font-semibold text-slate-800">Alumnos asignados</p>
+            <p className="mt-1 text-xs text-slate-500">Selecciona directamente al alumno para registrar o consultar su conducta.</p>
           </div>
         )}
         {!isAdmin && !isParent && <p className="self-end text-xs text-slate-500">Bimestre activo: {selectedBimester?.name || 'No disponible'}</p>}
