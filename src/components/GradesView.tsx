@@ -28,6 +28,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
   const [evaluationId, setEvaluationId] = useState('');
   const [parentEnrollmentId, setParentEnrollmentId] = useState('');
+  const [selectedParentCourseId, setSelectedParentCourseId] = useState('');
   const [parentGradeRows, setParentGradeRows] = useState<Array<{ course_id:string; course_name:string; evaluation_id:string; category:string; title:string; evaluation_date:string; score:number|null; average:number|null; average_status:string }>>([]);
   const [scores, setScores] = useState<Record<string,string>>({});
   const [averages, setAverages] = useState<Record<string,{average:number|null;status:string}>>({});
@@ -107,11 +108,13 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     if (!isParent) return;
     if (!students.length) {
       setParentEnrollmentId('');
+      setSelectedParentCourseId('');
       setParentGradeRows([]);
       return;
     }
     if (!students.some((student) => student.enrollment_id === parentEnrollmentId)) {
       setParentEnrollmentId(students[0].enrollment_id);
+      setSelectedParentCourseId('');
     }
   }, [isParent, students, parentEnrollmentId]);
 
@@ -426,18 +429,29 @@ export const GradesView: React.FC<Props> = ({ role }) => {
           <h2 className="font-semibold text-slate-900">Todavía no hay calificaciones disponibles</h2>
           <p className="mt-1 text-sm text-slate-500">No se encontraron notas publicadas para este estudiante y bimestre.</p>
         </section> : <div className="space-y-4">
-          {parentCourses.map((course)=><section key={course.courseId} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
-              <h2 className="font-bold text-slate-900">{course.name}</h2>
-              <div className="text-right"><p className="text-[11px] text-slate-500">Promedio</p><p className="text-lg font-bold tabular-nums text-[#003B82]">{course.average === null ? 'Pendiente' : course.average.toFixed(2)}</p></div>
+          {selectedParentCourseId ? <>
+            <button type="button" onClick={() => setSelectedParentCourseId('')} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">← Volver a los cursos</button>
+            {parentCourses.filter((course) => course.courseId === selectedParentCourseId).map((course)=><section key={course.courseId} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
+                <div><p className="text-xs font-semibold uppercase tracking-wide text-teal-700">Curso seleccionado</p><h2 className="font-bold text-slate-900">{course.name}</h2></div>
+                <div className="text-right"><p className="text-[11px] text-slate-500">Promedio</p><p className="text-lg font-bold tabular-nums text-[#003B82]">{course.average === null ? 'Pendiente' : course.average.toFixed(2)}</p></div>
+              </div>
+              <div className="divide-y divide-slate-100">
+                {course.rows.map((row)=><div key={row.evaluation_id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0"><p className="font-medium text-slate-800">{row.title}</p><p className="mt-0.5 text-xs text-slate-500">{row.category} · {row.evaluation_date}</p></div>
+                  <p className="shrink-0 text-lg font-bold tabular-nums text-slate-900">{row.score === null ? '—' : row.score.toFixed(2)}</p>
+                </div>)}
+              </div>
+            </section>)}
+          </> : <>
+            <div><h2 className="text-lg font-bold text-slate-900">Selecciona un curso</h2><p className="mt-1 text-sm text-slate-500">Pulsa el botón del curso para revisar sus evaluaciones y notas.</p></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {parentCourses.map((course)=><button key={course.courseId} type="button" onClick={() => setSelectedParentCourseId(course.courseId)} className="flex min-h-24 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors hover:border-teal-300 hover:bg-teal-50">
+                <span className="flex min-w-0 items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><BookOpen className="h-5 w-5" /></span><span className="min-w-0"><span className="block font-bold text-slate-900">{course.name}</span><span className="mt-1 block text-xs text-slate-500">{course.rows.length} evaluación(es)</span></span></span>
+                <span className="shrink-0 text-right"><span className="block text-[11px] text-slate-500">Promedio</span><span className="font-bold tabular-nums text-[#003B82]">{course.average === null ? 'Pendiente' : course.average.toFixed(2)}</span><span className="block text-xs font-semibold text-teal-700">Abrir →</span></span>
+              </button>)}
             </div>
-            <div className="divide-y divide-slate-100">
-              {course.rows.map((row)=><div key={row.evaluation_id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0"><p className="font-medium text-slate-800">{row.title}</p><p className="mt-0.5 text-xs text-slate-500">{row.category} · {row.evaluation_date}</p></div>
-                <p className="shrink-0 text-lg font-bold tabular-nums text-slate-900">{row.score === null ? '—' : row.score.toFixed(2)}</p>
-              </div>)}
-            </div>
-          </section>)}
+          </>}
           <p className="text-xs text-slate-500">Escala de calificación: 0 a 20. Las notas se publican al cerrar el bimestre.</p>
         </div>}
       </>}
