@@ -483,9 +483,10 @@ export const AttendanceView: React.FC<{ isAdmin: boolean; isParent?: boolean }> 
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-4 gap-1">
                     {STATUS_OPTIONS.map((option) => {
                       const selected=statuses[student.enrollment_id]===option.value;
+                      const abbreviation=option.value==='presente'?'A':option.value==='tardanza'?'T':option.value==='falta'?'F':'FJ';
                       const tone=option.value==='presente'
                         ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                         : option.value==='tardanza'
@@ -493,17 +494,17 @@ export const AttendanceView: React.FC<{ isAdmin: boolean; isParent?: boolean }> 
                           : option.value==='falta'
                             ? 'border-red-300 bg-red-50 text-red-800'
                             : 'border-teal-300 bg-teal-50 text-teal-800';
-                      return <button key={option.value} type="button" aria-pressed={selected}
+                      return <button key={option.value} type="button" aria-label={option.label} title={option.label} aria-pressed={selected}
                         disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
                         onClick={()=>setStatuses((prev)=>({...prev,[student.enrollment_id]:option.value}))}
-                        className={`min-h-8 rounded-md border px-1.5 py-1 text-[11px] leading-tight font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${selected?tone:'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
-                        {option.label}
+                        className={`min-h-8 min-w-0 rounded-md border px-1 py-1 text-xs font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${selected?tone:'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}>
+                        {abbreviation}
                       </button>;
                     })}
                     {statuses[student.enrollment_id] && <button type="button"
                       disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
                       onClick={()=>setStatuses((prev)=>({...prev,[student.enrollment_id]:''}))}
-                      className="col-span-2 min-h-6 text-[11px] font-medium text-slate-500 underline disabled:opacity-50">Quitar selección</button>}
+                      className="col-span-4 min-h-6 text-[11px] font-medium text-slate-500 underline disabled:opacity-50">Quitar selección</button>}
                   </div>
                   <input value={notes[student.enrollment_id] ?? ''}
                     disabled={!!selectedBimester?.is_closed || !dateIsInBimester || monthClosed}
