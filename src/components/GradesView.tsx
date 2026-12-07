@@ -106,6 +106,10 @@ export const GradesView: React.FC<Props> = ({ role }) => {
 
 
   useEffect(() => {
+    if (isParent) setSelectedParentCourseId('');
+  }, [isParent, parentEnrollmentId, bimesterId]);
+
+  useEffect(() => {
     if (!isParent) return;
     if (!students.length) {
       setParentEnrollmentId('');
