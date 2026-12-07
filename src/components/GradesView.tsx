@@ -7,9 +7,7 @@ const CATEGORIES = ['Prácticas', 'Tareas', 'Participación', 'Exámenes', 'Expo
 type Props = { role: 'administrador' | 'docente' | 'padre_de_familia' };
 type Assignment = { id: string; school_year_id: string; grade_id: string; section_id: string; course_id: string; grade_name: string; section_name: string; course_name: string };
 type StudentRow = { enrollment_id: string; student_id: string; grade_id: string; section_id: string; student_name: string; grade_name: string; section_name: string };
-type Evaluation = { id: string; title: string; category: string; evaluation_date: string; course_id: string; grade_id: string; section_id: string; teacher_assignment_id: string; competency_id: string };
-type Competency = { id: string; course_id: string; name: string; active: boolean };
-type CompetencyWeight = { competency_id: string; weight: number };
+type Evaluation = { id: string; title: string; category: string; evaluation_date: string; course_id: string; grade_id: string; section_id: string; teacher_assignment_id: string };
 type Bimester = { id: string; name: string; start_date: string; end_date: string; is_closed: boolean };
 type AnnualAverageRow = { enrollment_id: string; student_id: string; school_year_id: string; grade_id: string; section_id: string; course_id: string; annual_average: number | null; status: 'pendiente' | 'calculado'; result: 'pendiente' | 'aprobado' | 'desaprobado' };
 
@@ -31,10 +29,6 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const [evaluationId, setEvaluationId] = useState('');
   const [parentEnrollmentId, setParentEnrollmentId] = useState('');
   const [parentGradeRows, setParentGradeRows] = useState<Array<{ course_id:string; course_name:string; evaluation_id:string; category:string; title:string; evaluation_date:string; score:number|null; average:number|null; average_status:string }>>([]);
-  const [competencies, setCompetencies] = useState<Competency[]>([]);
-  const [competencyWeights, setCompetencyWeights] = useState<Record<string,string>>({});
-  const [competencyName, setCompetencyName] = useState('');
-  const [evaluationCompetencyId, setEvaluationCompetencyId] = useState('');
   const [scores, setScores] = useState<Record<string,string>>({});
   const [averages, setAverages] = useState<Record<string,{average:number|null;status:string}>>({});
   const [annualRows, setAnnualRows] = useState<AnnualAverageRow[]>([]);
@@ -46,7 +40,6 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [showCompetencySettings, setShowCompetencySettings] = useState(false);
   const [showEvaluationForm, setShowEvaluationForm] = useState(false);
   const bimester = bimesters.find((b) => b.id === bimesterId) || null;
   const assignment = assignments.find((a) => a.id === assignmentId) || null;
@@ -54,7 +47,6 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   const gradeOptions = Array.from(new Map(assignments.filter((item) => !courseFilter || item.course_id === courseFilter).map((item) => [item.grade_id, { id: item.grade_id, name: item.grade_name }] as const)).values()).sort((a,b) => a.name.localeCompare(b.name, 'es'));
   const sectionOptions = assignments.filter((item) => item.course_id === courseFilter && item.grade_id === gradeFilter);
   const evaluation = evaluations.find((e) => e.id === evaluationId) || null;
-  const competencyWeightTotal = competencies.filter((item) => item.active).reduce((sum,item) => sum + (Number(competencyWeights[item.id]) || 0), 0);
 
   useEffect(() => {
     let alive = true;
@@ -102,7 +94,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
 
   useEffect(() => {
     if (!db || !yearId || !bimesterId) return;
-    db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id,competency_id')
+    db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id')
       .eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date')
       .then(({data,error:err}) => {
         if (err) setError(err.message);
@@ -110,28 +102,6 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       });
   }, [yearId,bimesterId]);
 
-  useEffect(() => {
-    if (!db || !assignment || !bimesterId) { setCompetencies([]); setCompetencyWeights({}); return; }
-    const client = db;
-    let alive = true;
-    async function loadCompetencies() {
-      const [{ data: competencyRows, error: competencyError }, { data: weightRows, error: weightError }] = await Promise.all([
-        client.from('course_competencies').select('id,course_id,name,active').eq('course_id', assignment!.course_id).order('name'),
-        client.from('course_competency_weights').select('competency_id,weight').eq('school_year_id', yearId).eq('bimester_id', bimesterId).eq('course_id', assignment!.course_id)
-      ]);
-      if (competencyError) throw competencyError;
-      if (weightError) throw weightError;
-      if (!alive) return;
-      const next = (competencyRows || []) as Competency[];
-      setCompetencies(next);
-      setCompetencyWeights(Object.fromEntries((weightRows || []).map((row:any) => [row.competency_id, String(row.weight)])));
-      if (!evaluationCompetencyId || !next.some((item) => item.id === evaluationCompetencyId && item.active)) {
-        setEvaluationCompetencyId(next.find((item) => item.active)?.id || '');
-      }
-    }
-    void loadCompetencies().catch((e) => setError(e instanceof Error ? e.message : 'No se pudieron cargar las competencias.'));
-    return () => { alive = false; };
-  }, [assignmentId, bimesterId, yearId]);
 
   useEffect(() => {
     if (!isParent) return;
@@ -281,55 +251,8 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     }
   }, [evaluationId]);
 
-  async function addCompetency() {
-    if (!db || !isAdmin || !assignment || !competencyName.trim()) return;
-    setSaving(true); setError(''); setNotice('');
-    try {
-      const { error: insertError } = await db.from('course_competencies').insert({ course_id: assignment.course_id, name: competencyName.trim(), active: true });
-      if (insertError) throw insertError;
-      const { data, error: loadError } = await db.from('course_competencies').select('id,course_id,name,active').eq('course_id', assignment.course_id).order('name');
-      if (loadError) throw loadError;
-      setCompetencies((data || []) as Competency[]);
-      setCompetencyName('');
-      setNotice('Competencia agregada. Ahora asigna sus porcentajes para este bimestre.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo agregar la competencia.'); }
-    finally { setSaving(false); }
-  }
-
-  async function assignSelectedEvaluationCompetency() {
-    if (!db || !isAdmin || !evaluation || !evaluationCompetencyId || !bimester || bimester.is_closed) return;
-    setSaving(true); setError(''); setNotice('');
-    try {
-      const { error: updateError } = await db.from('evaluations').update({ competency_id: evaluationCompetencyId }).eq('id', evaluation.id);
-      if (updateError) throw updateError;
-      const { data, error: loadError } = await db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id,competency_id').eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date');
-      if (loadError) throw loadError;
-      setEvaluations((data || []) as Evaluation[]);
-      setNotice('La competencia de la evaluación fue actualizada.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo asignar la competencia.'); }
-    finally { setSaving(false); }
-  }
-
-  async function saveCompetencyWeights() {
-    if (!db || !isAdmin || !assignment || !bimester || bimester.is_closed) return;
-    const active = competencies.filter((item) => item.active);
-    const total = active.reduce((sum,item) => sum + (Number(competencyWeights[item.id]) || 0), 0);
-    if (!active.length || active.some((item) => !Number.isFinite(Number(competencyWeights[item.id])) || Number(competencyWeights[item.id]) <= 0) || Math.round(total * 100) !== 10000) {
-      setError('Las ponderaciones de las competencias activas deben sumar exactamente 100 %. Todas deben tener un porcentaje mayor que 0.');
-      return;
-    }
-    setSaving(true); setError(''); setNotice('');
-    try {
-      const rows = active.map((item) => ({ school_year_id: yearId, bimester_id: bimesterId, course_id: assignment.course_id, competency_id: item.id, weight: Number(competencyWeights[item.id]), updated_at: new Date().toISOString() }));
-      const { error: saveError } = await db.from('course_competency_weights').upsert(rows, { onConflict: 'school_year_id,bimester_id,course_id,competency_id' });
-      if (saveError) throw saveError;
-      setNotice('Ponderaciones guardadas. Total: 100 %.');
-    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudieron guardar las ponderaciones.'); }
-    finally { setSaving(false); }
-  }
-
   async function addEvaluation() {
-    if (!db || !assignment || !bimester || bimester.is_closed || !title.trim() || !evaluationCompetencyId) return;
+    if (!db || !assignment || !bimester || bimester.is_closed || !title.trim()) return;
     setSaving(true); setError(''); setNotice('');
     try {
       const { data: auth } = await db.auth.getUser();
@@ -337,11 +260,11 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       const { data, error:err } = await db.from('evaluations').insert({
         teacher_assignment_id:assignment.id, school_year_id:yearId, grade_id:assignment.grade_id,
         section_id:assignment.section_id, course_id:assignment.course_id, bimester_id:bimesterId,
-        title:title.trim(), category, competency_id:evaluationCompetencyId, weight:1, evaluation_date:date, active:true, created_by:auth.user.id
+        title:title.trim(), category, weight:1, evaluation_date:date, active:true, created_by:auth.user.id
       }).select('id').single();
       if (err) throw err;
       setTitle(''); setEvaluationId(data.id); setNotice('Evaluación agregada.');
-      const { data: fresh } = await db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id,competency_id').eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date');
+      const { data: fresh } = await db.from('evaluations').select('id,title,category,evaluation_date,course_id,grade_id,section_id,teacher_assignment_id').eq('school_year_id',yearId).eq('bimester_id',bimesterId).eq('active',true).order('evaluation_date');
       setEvaluations((fresh || []) as Evaluation[]);
     } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo agregar la evaluación.'); }
     finally { setSaving(false); }
@@ -522,7 +445,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
   }
 
   return <div className="space-y-6">
-    <header><h1 className="text-2xl font-bold text-slate-900">Calificaciones</h1><p className="mt-1 text-sm text-slate-600">Registro por curso, competencia y bimestre · Escala de 0 a 20 · Promedio ponderado por competencia.</p></header>
+    <header><h1 className="text-2xl font-bold text-slate-900">Calificaciones</h1><p className="mt-1 text-sm text-slate-600">Registro por curso y bimestre · Escala de 0 a 20 · Promedio simple de las evaluaciones.</p></header>
     {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
     {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
     <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -542,55 +465,16 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         ? <button type="button" disabled={saving} onClick={()=>void changeBimesterStatus('reopen')} className="min-h-10 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-900 disabled:opacity-50">Reabrir bimestre</button>
         : <button type="button" disabled={saving || assignments.length === 0} onClick={()=>void changeBimesterStatus('close')} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Cerrar bimestre</button>}
     </section>}
-    {isAdmin && assignment && bimester && <div className="space-y-3">
-      <button type="button" onClick={() => setShowCompetencySettings((value) => !value)} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-left text-sm font-semibold text-slate-700">
-        <span>Configuración de competencias y porcentajes</span><span>{showCompetencySettings ? 'Ocultar' : 'Configurar'}</span>
-      </button>
-      {showCompetencySettings && <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
-      <div>
-        <h2 className="font-bold text-slate-900">Competencias y ponderaciones</h2>
-        <p className="mt-1 text-xs text-slate-500">Configura las competencias del curso y sus porcentajes para el bimestre seleccionado. El promedio del curso se calcula ponderando el promedio de cada competencia.</p>
-      </div>
-      {isAdmin && !bimester.is_closed && <form onSubmit={(event) => { event.preventDefault(); void addCompetency(); }} className="flex flex-col gap-2 sm:flex-row">
-        <input value={competencyName} onChange={(event) => setCompetencyName(event.target.value)} placeholder="Nombre de la competencia" className="min-h-10 flex-1 rounded-lg border border-slate-300 px-3 text-sm" required />
-        <button disabled={saving || !competencyName.trim()} className="min-h-10 rounded-lg bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Agregar competencia</button>
-      </form>}
-      {competencies.filter((item) => item.active).length === 0
-        ? <p className="text-sm text-amber-700">Este curso todavía no tiene competencias configuradas.</p>
-        : <div className="space-y-3">
-          {competencies.filter((item) => item.active).map((item) => <label key={item.id} className="grid grid-cols-[minmax(0,1fr)_110px] items-center gap-3 text-sm">
-            <span className="font-medium text-slate-700">{item.name}</span>
-            <span className="relative"><input type="number" min="0.01" max="100" step="0.01" value={competencyWeights[item.id] || ''} disabled={!isAdmin || bimester.is_closed} onChange={(event) => setCompetencyWeights((old) => ({ ...old, [item.id]: event.target.value }))} placeholder="%" className="min-h-10 w-full rounded-lg border border-slate-300 px-3 pr-7 text-right disabled:bg-slate-100" /><span className="pointer-events-none absolute right-3 top-2.5 text-slate-400">%</span></span>
-          </label>)}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-            <p className={Math.round(competencyWeightTotal * 100) === 10000 ? 'text-sm font-semibold text-emerald-700' : 'text-sm font-semibold text-amber-700'}>Total: {competencyWeightTotal.toFixed(2)} %</p>
-            {isAdmin && !bimester.is_closed && <button type="button" disabled={saving} onClick={() => void saveCompetencyWeights()} className="min-h-10 rounded-lg bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Guardar ponderaciones</button>}
-          </div>
-        </div>}
-      </section>}
-    </div>}
     {!isParent && assignment && !bimester?.is_closed && <section className="space-y-3">
       <button type="button" onClick={() => setShowEvaluationForm((value) => !value)} className="flex min-h-11 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-left text-sm font-semibold text-slate-700">
         <span>Agregar una evaluación</span><span>{showEvaluationForm ? 'Cancelar' : '＋ Agregar'}</span>
       </button>
       {showEvaluationForm && <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
-      <label className="text-sm font-medium text-slate-700">Competencia<select value={evaluationCompetencyId} onChange={(e)=>setEvaluationCompetencyId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="">Seleccionar</option>{competencies.filter((item)=>item.active).map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label className="text-sm font-medium text-slate-700">Categoría<select value={category} onChange={(e)=>setCategory(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3">{CATEGORIES.map((c)=><option key={c}>{c}</option>)}</select></label>
       <label className="text-sm font-medium text-slate-700 sm:col-span-2">Nombre<input value={title} onChange={(e)=>setTitle(e.target.value)} placeholder="Ej. Práctica 1" className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
       <label className="text-sm font-medium text-slate-700">Fecha<input type="date" min={bimester?.start_date} max={bimester?.end_date} value={date} onChange={(e)=>setDate(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 px-3"/></label>
-      <div className="sm:col-span-2"><button type="button" disabled={saving || !title.trim() || !evaluationCompetencyId} onClick={()=>void addEvaluation()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Guardar evaluación</button></div>
+      <div className="sm:col-span-2"><button type="button" disabled={saving || !title.trim()} onClick={()=>void addEvaluation()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">Guardar evaluación</button></div>
       </div>}
-    </section>}
-    {evaluation && isAdmin && !bimester?.is_closed && <section className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
-      <p className="text-sm font-semibold text-amber-900">Competencia asignada a la evaluación</p>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <select value={evaluationCompetencyId} onChange={(event)=>setEvaluationCompetencyId(event.target.value)} className="min-h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm">
-          <option value="">Seleccionar competencia</option>
-          {competencies.filter((item)=>item.active).map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-        <button type="button" disabled={saving || !evaluationCompetencyId || evaluation.competency_id===evaluationCompetencyId} onClick={()=>void assignSelectedEvaluationCompetency()} className="min-h-10 rounded-lg border border-amber-300 bg-white px-4 text-sm font-semibold text-amber-900 disabled:opacity-50">Asignar / corregir</button>
-      </div>
-      {!evaluation.competency_id && <p className="text-xs text-amber-800">Esta evaluación es anterior al sistema de competencias. Asígnale una competencia antes de cerrar el bimestre.</p>}
     </section>}
     {evaluation && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4"><div><h2 className="font-bold text-slate-900">{evaluation.category+' · '+evaluation.title}</h2><p className="text-xs text-slate-500">{roster.length} alumno(s)</p></div>{!isParent && !bimester?.is_closed && <button type="button" disabled={saving} onClick={()=>void saveScores()} className="min-h-10 rounded-xl bg-[#003B82] px-4 text-sm font-semibold text-white disabled:opacity-50">{saving?'Guardando...':'Guardar notas'}</button>}</div>
