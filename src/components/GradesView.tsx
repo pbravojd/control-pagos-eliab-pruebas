@@ -469,11 +469,53 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
     <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-3">
       {(isAdmin || isParent) && <label className="text-sm font-medium text-slate-700">Bimestre<select value={bimesterId} onChange={(e)=>setBimesterId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">{bimesters.map((b)=><option key={b.id} value={b.id}>{b.name}{b.is_closed?' · Cerrado':''}</option>)}</select></label>}
-      {!isParent && <>
+      {!isParent && (isAdmin ? <>
         <label className="text-sm font-medium text-slate-700">Curso<select value={courseFilter} onChange={(e)=>{const nextCourse=e.target.value;const first=assignments.find((item)=>item.course_id===nextCourse);setCourseFilter(nextCourse);setGradeFilter(first?.grade_id||'');setSectionFilter(first?.section_id||'');setAssignmentId(first?.id||'');setEvaluationId('');}} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">Seleccionar curso</option>{courseOptions.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="text-sm font-medium text-slate-700">Grado<select value={gradeFilter} onChange={(e)=>{const nextGrade=e.target.value;const first=assignments.find((item)=>item.course_id===courseFilter&&item.grade_id===nextGrade);setGradeFilter(nextGrade);setSectionFilter(first?.section_id||'');setAssignmentId(first?.id||'');setEvaluationId('');}} disabled={!courseFilter} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 disabled:bg-slate-100"><option value="">Seleccionar grado</option>{gradeOptions.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {sectionOptions.length>1 && <label className="text-sm font-medium text-slate-700">Salón<select value={sectionFilter} onChange={(e)=>{setSectionFilter(e.target.value);const next=sectionOptions.find((item)=>item.section_id===e.target.value);setAssignmentId(next?.id||'');setEvaluationId('');}} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3">{sectionOptions.map((item)=><option key={item.id} value={item.section_id}>{item.section_name}</option>)}</select></label>}
-      </>}
+      </> : <div className="sm:col-span-2 lg:col-span-3 space-y-5">
+        <div>
+          <div className="mb-3"><h2 className="text-base font-bold text-slate-900">Mis cursos</h2><p className="mt-1 text-sm text-slate-500">Selecciona el curso en el que deseas registrar o consultar notas.</p></div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {courseOptions.map((item,index)=>{
+              const tones=[
+                {bg:'bg-sky-50',border:'border-sky-200',active:'border-sky-500 ring-2 ring-sky-100',icon:'bg-sky-100 text-sky-700',text:'text-sky-800'},
+                {bg:'bg-violet-50',border:'border-violet-200',active:'border-violet-500 ring-2 ring-violet-100',icon:'bg-violet-100 text-violet-700',text:'text-violet-800'},
+                {bg:'bg-emerald-50',border:'border-emerald-200',active:'border-emerald-500 ring-2 ring-emerald-100',icon:'bg-emerald-100 text-emerald-700',text:'text-emerald-800'},
+                {bg:'bg-amber-50',border:'border-amber-200',active:'border-amber-500 ring-2 ring-amber-100',icon:'bg-amber-100 text-amber-700',text:'text-amber-800'},
+                {bg:'bg-rose-50',border:'border-rose-200',active:'border-rose-500 ring-2 ring-rose-100',icon:'bg-rose-100 text-rose-700',text:'text-rose-800'},
+                {bg:'bg-teal-50',border:'border-teal-200',active:'border-teal-500 ring-2 ring-teal-100',icon:'bg-teal-100 text-teal-700',text:'text-teal-800'}
+              ];
+              const tone=tones[index%tones.length];
+              const selected=courseFilter===item.id;
+              const assignedCount=assignments.filter((a)=>a.course_id===item.id).length;
+              return <button key={item.id} type="button" aria-pressed={selected}
+                onClick={()=>{const first=assignments.find((a)=>a.course_id===item.id);setCourseFilter(item.id);setGradeFilter(first?.grade_id||'');setSectionFilter(first?.section_id||'');setAssignmentId(first?.id||'');setEvaluationId('');}}
+                className={`flex min-h-24 items-center gap-3 rounded-2xl border p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200 ${tone.bg} ${selected?tone.active:tone.border}`}>
+                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tone.icon}`}><BookOpen className="h-5 w-5"/></span>
+                <span className="min-w-0 flex-1"><span className={`block font-bold ${tone.text}`}>{item.name}</span><span className="mt-1 block text-xs text-slate-500">{assignedCount} salón(es) asignado(s)</span></span>
+                <span className={`text-lg font-bold ${tone.text}`}>{selected?'✓':'→'}</span>
+              </button>;
+            })}
+          </div>
+        </div>
+        {courseFilter && <div>
+          <h3 className="mb-3 text-sm font-bold text-slate-800">Selecciona el grado</h3>
+          <div className="flex flex-wrap gap-2">
+            {gradeOptions.map((item)=> <button key={item.id} type="button" aria-pressed={gradeFilter===item.id}
+              onClick={()=>{const first=assignments.find((a)=>a.course_id===courseFilter&&a.grade_id===item.id);setGradeFilter(item.id);setSectionFilter(first?.section_id||'');setAssignmentId(first?.id||'');setEvaluationId('');}}
+              className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${gradeFilter===item.id?'border-indigo-600 bg-indigo-600 text-white shadow-sm':'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'}`}>{item.name}</button>)}
+          </div>
+        </div>}
+        {courseFilter && gradeFilter && sectionOptions.length>0 && <div>
+          <h3 className="mb-3 text-sm font-bold text-slate-800">Selecciona el salón</h3>
+          <div className="flex flex-wrap gap-2">
+            {sectionOptions.map((item)=> <button key={item.id} type="button" aria-pressed={sectionFilter===item.section_id}
+              onClick={()=>{setSectionFilter(item.section_id);setAssignmentId(item.id);setEvaluationId('');}}
+              className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${sectionFilter===item.section_id?'border-orange-600 bg-orange-600 text-white shadow-sm':'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'}`}>{item.section_name}</button>)}
+          </div>
+        </div>}
+      </div>)}
       <label className="text-sm font-medium text-slate-700">Evaluación<select value={evaluationId} onChange={(e)=>setEvaluationId(e.target.value)} className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="">Seleccionar evaluación</option>{activeEvaluations.map((e)=><option key={e.id} value={e.id}>{e.category+' · '+e.title}</option>)}</select></label>
       {!isParent && !isAdmin && <p className="self-end text-xs text-slate-500">Bimestre activo: {bimester?.name || 'No disponible'}</p>}
     </section>
