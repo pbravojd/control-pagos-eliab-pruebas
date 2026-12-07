@@ -60,7 +60,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 }) => {
   const visibleNavItems = NAV_ITEMS.filter((item) => canAccessView(userRole, item.id) && !(userRole === 'administrador' && ['register-payment', 'students', 'pending', 'reports'].includes(item.id)));
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
-  const primaryMobileIds: AppView[] = userRole === 'docente' ? ['dashboard', 'attendance', 'grades', 'conduct'] : ['dashboard', 'payments', 'attendance'];
+  const primaryMobileIds: AppView[] = userRole === 'docente' ? ['dashboard', 'attendance', 'grades', 'conduct'] : userRole === 'padre_de_familia' ? ['dashboard', 'payments', 'grades', 'conduct'] : ['dashboard', 'payments', 'attendance'];
   const primaryMobileItems = visibleNavItems.filter((item) => primaryMobileIds.includes(item.id));
   const secondaryMobileItems = visibleNavItems.filter((item) => !primaryMobileIds.includes(item.id));
   const managementIds: AppView[] = ['students', 'attendance', 'grades', 'conduct', 'course-assignments'];
@@ -93,8 +93,8 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 
         <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5" aria-label="Navegación principal">
           {visibleNavItems.some((item) => item.id === 'dashboard') && <section className="space-y-1.5"><p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Principal</p>{visibleNavItems.filter((item) => item.id === 'dashboard').map(renderNavItem)}</section>}
-          {managementItems.length > 0 && <section className="space-y-1.5"><p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">{userRole === 'docente' ? 'Mi trabajo' : 'Gestión académica'}</p>{managementItems.map(renderNavItem)}</section>}
-          {financeItems.length > 0 && <section className="space-y-1.5"><p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Pagos y administración</p>{financeItems.map(renderNavItem)}</section>}
+          {userRole === 'padre_de_familia' ? <section className="space-y-1.5"><p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Mi familia</p>{visibleNavItems.filter((item) => item.id !== 'dashboard').map(renderNavItem)}</section> : managementItems.length > 0 && <section className="space-y-1.5"><p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">{userRole === 'docente' ? 'Mi trabajo' : 'Gestión académica'}</p>{managementItems.map(renderNavItem)}</section>}
+          {userRole !== 'padre_de_familia' && financeItems.length > 0 && <section className="space-y-1.5"><p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Pagos y administración</p>{financeItems.map(renderNavItem)}</section>}
         </nav>
         <div className="space-y-3 border-t border-slate-200 p-4">
           <div className="flex flex-col gap-2">
