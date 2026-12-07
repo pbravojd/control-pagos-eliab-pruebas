@@ -62,7 +62,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
           const { data: gradeCatalog, error: gradeCatalogError } = await db.from('grades').select('id,name,levels(name)');
           if (gradeCatalogError) throw gradeCatalogError;
           if (aErr) throw aErr;
-          mapped = (assigned || []).map((a:any) => ({ id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.name || '', level_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.levels?.[0]?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }));
+          mapped = (assigned || []).map((a:any) => { const grade:any = gradeCatalog?.find((g:any)=>g.id===a.grade_id); const levelRelation = grade?.levels; const level = Array.isArray(levelRelation) ? levelRelation[0] : levelRelation; return { id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:grade?.name || '', level_name:level?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }; });
         }
         if (!alive) return;
         setYearId(schoolYear.id); setYear(String(schoolYear.year)); setBimesters(periods || []); setStudents(roster);
@@ -197,8 +197,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     if (!client) return;
     let alive = true;
     async function loadParentGrades() {
-      setError('');
-      const childEvaluations = evaluations.filter((item) =>
+      setError('');      const childEvaluations = evaluations.filter((item) =>
         item.grade_id === selected!.grade_id && item.section_id === selected!.section_id
       );
       if (!childEvaluations.length) {
@@ -397,8 +396,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
       ? 'No se podrán modificar notas ni asistencias hasta reabrirlo.'
       : 'Los docentes podrán volver a registrar y corregir información.';
     if (!window.confirm('¿Confirmas ' + verb + ' el bimestre ' + bimester.name + '? ' + warning)) return;
-    setSaving(true); setError(''); setNotice('');
-    try {
+    setSaving(true); setError(''); setNotice('');    try {
       const { error: rpcError } = await db.rpc(
         action === 'close' ? 'fn_close_bimester' : 'fn_reopen_bimester',
         { p_bimester_id: bimester.id, p_reason: reason.trim() }
