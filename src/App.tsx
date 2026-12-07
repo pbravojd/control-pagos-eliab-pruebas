@@ -7,7 +7,9 @@ import { ConductView } from './components/ConductView';
 import { GradesView } from './components/GradesView';
 import { CourseAssignmentsView } from './components/CourseAssignmentsView';
 import { ParentAccessView } from './components/ParentAccessView';
-import { DashboardView } from './components/DashboardView';\nimport { TeacherProfileView } from './components/TeacherProfileView';\nimport { ParentTeachersView } from './components/ParentTeachersView';
+import { DashboardView } from './components/DashboardView';
+import { TeacherProfileView } from './components/TeacherProfileView';
+import { ParentTeachersView } from './components/ParentTeachersView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PaymentsQueryView } from './components/PaymentsQueryView';
 import { PendingStudentsView } from './components/PendingStudentsView';
@@ -388,7 +390,9 @@ export default function App() {
             {currentView === 'conduct' && <ConductView isAdmin={userRole === 'administrador'} isParent={userRole === 'padre_de_familia'} />}
             {currentView === 'grades' && userRole && <GradesView role={userRole} />}
             {currentView === 'course-assignments' && userRole === 'administrador' && <CourseAssignmentsView />}
-            {currentView === 'parent-access' && userRole === 'administrador' && <ParentAccessView />}\n            {currentView === 'teacher-profile' && userRole === 'docente' && <TeacherProfileView />}\n            {currentView === 'parent-teachers' && userRole === 'padre_de_familia' && <ParentTeachersView />}
+            {currentView === 'parent-access' && userRole === 'administrador' && <ParentAccessView />}
+            {currentView === 'teacher-profile' && userRole === 'docente' && <TeacherProfileView />}
+            {currentView === 'parent-teachers' && userRole === 'padre_de_familia' && <ParentTeachersView />}
 
             {currentView === 'dashboard' && userRole === 'docente' ? (
               <div className="mx-auto max-w-5xl space-y-7">
