@@ -4,7 +4,7 @@ import autoTable from 'jspdf-autotable';
 import { getSupabaseClient } from '../lib/supabase';
 
 type Props = { role: 'administrador' | 'docente' | 'padre_de_familia' };
-type Assignment = { id: string; school_year_id: string; grade_id: string; section_id: string; course_id: string; grade_name: string; section_name: string; course_name: string };
+type Assignment = { id: string; school_year_id: string; grade_id: string; section_id: string; course_id: string; grade_name: string; level_name: string; section_name: string; course_name: string };
 type StudentRow = { enrollment_id: string; student_id: string; grade_id: string; section_id: string; student_name: string; grade_name: string; section_name: string };
 type Evaluation = { id: string; title: string; category: string; evaluation_date: string; course_id: string; grade_id: string; section_id: string; teacher_assignment_id: string };
 type Bimester = { id: string; name: string; start_date: string; end_date: string; is_closed: boolean };
@@ -59,10 +59,10 @@ export const GradesView: React.FC<Props> = ({ role }) => {
         let mapped: Assignment[] = [];
         if (!isParent) {
           const { data: assigned, error: aErr } = await db.from('teacher_assignments').select('id,school_year_id,grade_id,section_id,course_id,teachers(full_name),sections(name),courses(name)').eq('school_year_id',schoolYear.id).eq('active',true);
-          const { data: gradeCatalog, error: gradeCatalogError } = await db.from('grades').select('id,name');
+          const { data: gradeCatalog, error: gradeCatalogError } = await db.from('grades').select('id,name,levels(name)');
           if (gradeCatalogError) throw gradeCatalogError;
           if (aErr) throw aErr;
-          mapped = (assigned || []).map((a:any) => ({ id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }));
+          mapped = (assigned || []).map((a:any) => ({ id:a.id, school_year_id:a.school_year_id, grade_id:a.grade_id, section_id:a.section_id, course_id:a.course_id, grade_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.name || '', level_name:gradeCatalog?.find((g:any)=>g.id===a.grade_id)?.levels?.name || '', section_name:a.sections?.name || '', course_name:a.courses?.name || '' }));
         }
         if (!alive) return;
         setYearId(schoolYear.id); setYear(String(schoolYear.year)); setBimesters(periods || []); setStudents(roster);
@@ -92,7 +92,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
     let alive = true;
     async function loadAndPrepareEvaluations() {
       try {
-        if (!isParent && bimester && !bimester.is_closed && assignments.length > 0) {
+        if (!isParent && bimester && !bimester.is_closed && assignments.some((item) => item.level_name === 'Primaria')) {
           const templates = [
             ...Array.from({ length: 7 }, (_, index) => ({
               category: 'Práctica en clase',
@@ -105,7 +105,7 @@ export const GradesView: React.FC<Props> = ({ role }) => {
             { category: 'Repaso bimestral', title: 'Repaso bimestral' },
             { category: 'Examen bimestral', title: 'Examen bimestral' },
           ];
-          for (const assignedCourse of assignments) {
+          for (const assignedCourse of assignments.filter((item) => item.level_name === 'Primaria')) {
             const { data: existing, error: existingError } = await db
               .from('evaluations')
               .select('id,title,category')
