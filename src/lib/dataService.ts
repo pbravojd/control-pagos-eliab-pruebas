@@ -1425,9 +1425,9 @@ export async function createPayment(
     if (isObligationPaid(obligation.status, obligation.balance_due) || obligation.balance_due <= 0) {
       throw new Error('Esta obligación ya se encuentra pagada en su totalidad.');
     }
-    if (Number(input.amount) > Number(obligation.balance_due) + 0.0001) {
+    if (Math.abs(Number(input.amount) - Number(obligation.balance_due)) > 0.0001) {
       throw new Error(
-        `El monto ingresado supera el saldo pendiente (S/ ${obligation.balance_due.toFixed(2)}).`
+        `No se permiten pagos parciales ni sobrepagos. Debes cancelar el saldo completo (S/ ${obligation.balance_due.toFixed(2)}).`
       );
     }
 
@@ -1476,27 +1476,35 @@ export async function createPayment(
     throw new Error('Esta obligación ya se encuentra pagada en su totalidad.');
   }
 
-  if (Number(input.amount) > currentBalance + 0.0001) {
+  if (Math.abs(Number(input.amount) - currentBalance) > 0.0001) {
     throw new Error(
-      `El monto no puede superar el saldo pendiente de la obligación (S/ ${currentBalance.toFixed(2)}).`
+      `No se permiten pagos parciales ni sobrepagos. Debes cancelar el saldo completo (S/ ${currentBalance.toFixed(2)}).`
     );
+  }
+
+  // The database RPC is the authoritative payment guard: it locks the obligation,
+  // validates the full outstanding balance, inserts the payment and writes the audit log.
+  const { data: paymentId, error: rpcError } = await supabase.rpc('fn_register_payment', {
+    p_obligation_id: input.obligation_id,
+    p_amount: Number(input.amount),
+    p_payment_method: input.payment_method,
+    p_payment_date: input.payment_date,
+    p_reference_number: input.reference_number?.trim() || null,
+    p_notes: input.notes?.trim() || null,
+  });
+
+  if (rpcError || !paymentId) {
+    throw new Error(`No se pudo registrar el pago: ${rpcError?.message ?? 'La base de datos no devolvió el identificador del pago.'}`);
   }
 
   const { data, error } = await supabase
     .from('payments')
-    .insert({
-      obligation_id: input.obligation_id,
-      amount: Number(input.amount),
-      payment_date: input.payment_date,
-      payment_method: input.payment_method,
-      reference_number: input.reference_number?.trim() || null,
-      notes: input.notes?.trim() || null,
-    })
     .select(PAYMENT_WITH_OBLIGATION_SELECT)
+    .eq('id', paymentId)
     .single();
 
   if (error || !data) {
-    throw new Error(`No se pudo registrar el pago: ${error?.message ?? 'Error desconocido'}`);
+    throw new Error(`El pago se registró, pero no se pudo recuperar su detalle: ${error?.message ?? 'Error desconocido'}`);
   }
 
   const rawPayment = data as unknown as RawPaymentRow;
@@ -1544,19 +1552,24 @@ export async function annulPayment(
     return updatedList.find((p) => p.id === id)!;
   }
 
+  // Annulments must also pass through the audited SECURITY DEFINER RPC.
+  const { error: rpcError } = await supabase.rpc('fn_annul_payment', {
+    p_payment_id: id,
+    p_reason: cleanReason,
+  });
+
+  if (rpcError) {
+    throw new Error(`No se pudo anular el pago: ${rpcError.message}`);
+  }
+
   const { data, error } = await supabase
     .from('payments')
-    .update({
-      status: 'anulado',
-      annulment_reason: cleanReason,
-      annulled_at: new Date().toISOString(),
-    })
-    .eq('id', id)
     .select(PAYMENT_WITH_OBLIGATION_SELECT)
+    .eq('id', id)
     .single();
 
   if (error || !data) {
-    throw new Error(`No se pudo anular el pago: ${error?.message ?? 'Error desconocido'}`);
+    throw new Error(`El pago fue anulado, pero no se pudo recuperar su detalle: ${error?.message ?? 'Error desconocido'}`);
   }
 
   const rawPayment = data as unknown as RawPaymentRow;

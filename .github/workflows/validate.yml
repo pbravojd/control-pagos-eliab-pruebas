@@ -7,9 +7,11 @@ on:
       - main
       - fix/role-security-guards
       - integracion-academica-segura
+      - fix/secure-payment-registration
   pull_request:
     branches:
       - main
+      - integracion-academica-segura
 
 jobs:
   validate:
