@@ -80,7 +80,7 @@ export default function App() {
 
       if (!configured || !client) {
         setSession(null);
-        setUserRole('administrador'); // Local preview only.
+        setUserRole(null); // Fail closed: never grant administrator access in local preview.
         setAuthChecked(true);
         return;
       }
@@ -306,6 +306,18 @@ export default function App() {
       <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-600">
         Cargando Control de Pagos...
       </div>
+    );
+  }
+
+  if (!supabaseReady) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
+        <section className="w-full max-w-lg rounded-2xl border border-amber-200 bg-white p-7 shadow-sm">
+          <h1 className="text-xl font-bold text-slate-900">Gestión Escolar no está conectada</h1>
+          <p className="mt-3 text-sm leading-6 text-slate-600">Por seguridad, el sistema no habilita cuentas administrativas ni guarda pagos, alumnos o incidencias en modo local. Configura SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY en el servidor y vuelve a cargar la aplicación.</p>
+          <p className="mt-3 text-xs text-slate-500">Los datos de demostración locales no se mostrarán como si fueran registros oficiales.</p>
+        </section>
+      </main>
     );
   }
 
