@@ -20,6 +20,7 @@ export interface UserProfile {
 export type AppView =
   | 'dashboard'
   | 'students'
+  | 'student-directory'
   | 'register-payment'
   | 'payments'
   | 'pending'
@@ -28,7 +29,9 @@ export type AppView =
   | 'conduct'
   | 'grades'
   | 'course-assignments'
-  | 'parent-access';
+  | 'parent-access'
+  | 'teacher-profile'
+  | 'parent-teachers';
 
 export interface Level {
   id: string;
@@ -82,6 +85,8 @@ export interface StudentSummary {
   full_name: string;
   birth_date: string | null;
   active: boolean;
+  pension_discount_type?: 'none' | 'half' | 'full' | 'special';
+  pension_custom_amount?: number | null;
   created_at: string;
 }
 
@@ -94,6 +99,8 @@ export interface Student extends StudentSummary {
   parent_name?: string | null;
   parent_phone?: string | null;
   monthly_fee?: number;
+  pension_discount_type?: 'none' | 'half' | 'full' | 'special';
+  pension_custom_amount?: number | null;
 }
 
 export interface StudentObligation {

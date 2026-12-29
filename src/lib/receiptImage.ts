@@ -101,7 +101,7 @@ function drawReceiptWatermarks(ctx: CanvasRenderingContext2D, width: number, hei
 }
 
 export async function generateReceiptPngDataUrl(payload: ReceiptPayload): Promise<string> {
-  const { payment, student, grade, section } = payload;
+  const { payment, student, grade } = payload;
   const annulled = isPaymentAnnulled(payment.status);
   const receiptNumber = formatReceiptNumber(payment);
   const conceptLabel = normalizeConceptLabel(payment.concept);
@@ -121,8 +121,8 @@ export async function generateReceiptPngDataUrl(payload: ReceiptPayload): Promis
   }
 
   rows.push({
-    label: 'Grado y sección',
-    value: `${grade?.name ?? 'Sin grado'}${section ? ` · Sección ${section.name}` : ''}`,
+    label: 'Grado',
+    value: grade?.name ?? 'Sin grado',
   });
   rows.push({ label: 'Concepto de pago', value: conceptLabel });
   rows.push({ label: 'Periodo correspondiente', value: periodLabel });

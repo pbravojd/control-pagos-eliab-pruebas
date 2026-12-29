@@ -93,7 +93,7 @@ async function startServer() {
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'control-de-pensiones' });
+    res.json({ ok: true, service: 'control-de-pagos-eliab' });
   });
 
   // Provides only public client configuration (Project URL + Publishable Key) from server env
@@ -187,7 +187,7 @@ async function startServer() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`Control de Pensiones escuchando en http://0.0.0.0:${port}`);
+    console.log(`Control de Pagos - I.E.P. ELIAB escuchando en http://0.0.0.0:${port}`);
   });
 }
 

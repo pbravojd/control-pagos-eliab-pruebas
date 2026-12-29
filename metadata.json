@@ -1,6 +1,6 @@
 {
-  "name": "Control de Pensiones",
-  "description": "Sistema de gestión escolar para el registro de alumnos, control mensual de pensiones en soles y reportes por grado.",
+  "name": "Control de Pagos",
+  "description": "Sistema de gestión escolar para el registro de alumnos, control de pagos escolares, alumnos, asistencias, calificaciones e incidencias.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

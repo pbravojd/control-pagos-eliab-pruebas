@@ -248,13 +248,22 @@ function toStudentSummary(student: Student): StudentSummary {
 
 function createPreviewObligationsForStudent(
   student: Student,
-  monthlyFee: number = 250
+  _legacyMonthlyFee?: number
 ): StudentObligation[] {
   const enrollment = student.current_enrollment;
   if (!enrollment) return [];
   const { year } = getCurrentPeruMonthYear();
   const nowIso = new Date().toISOString();
-  const fee = monthlyFee > 0 ? monthlyFee : 250;
+  const isSecondary = enrollment.grades?.levels?.name === 'Secundaria';
+  const basePension = isSecondary ? 180 : 170;
+  const pedagogicalFee = isSecondary ? 250 : 220;
+  let pensionAmount = basePension;
+  switch (student.pension_discount_type ?? 'none') {
+    case 'half': pensionAmount = basePension / 2; break;
+    case 'full': pensionAmount = 0; break;
+    case 'special': pensionAmount = Number(student.pension_custom_amount ?? basePension); break;
+    default: pensionAmount = basePension;
+  }
   const studentSummary = toStudentSummary(student);
   const enrollmentWithStudent: Enrollment = {
     ...enrollment,
@@ -271,9 +280,9 @@ function createPreviewObligationsForStudent(
       section_id: enrollment.section_id || null,
       concept: 'Matrícula',
       period_month: null,
-      amount_total: fee,
+      amount_total: 150,
       amount_paid: 0,
-      balance_due: fee,
+      balance_due: 150,
       status: 'pendiente',
       due_date: `${year}-03-01`,
       exoneration_reason: null,
@@ -295,9 +304,9 @@ function createPreviewObligationsForStudent(
       section_id: enrollment.section_id || null,
       concept: 'Cuota pedagógica',
       period_month: null,
-      amount_total: 150,
+      amount_total: pedagogicalFee,
       amount_paid: 0,
-      balance_due: 150,
+      balance_due: pedagogicalFee,
       status: 'pendiente',
       due_date: `${year}-03-15`,
       exoneration_reason: null,
@@ -323,10 +332,10 @@ function createPreviewObligationsForStudent(
       section_id: enrollment.section_id || null,
       concept: 'Pensiones',
       period_month: m.value,
-      amount_total: fee,
+      amount_total: pensionAmount,
       amount_paid: 0,
-      balance_due: fee,
-      status: 'pendiente',
+      balance_due: pensionAmount,
+      status: pensionAmount === 0 ? 'pagado' : 'pendiente',
       due_date: `${year}-${monthStr}-28`,
       exoneration_reason: null,
       exonerated_by: null,
@@ -447,6 +456,8 @@ interface RawStudentSummaryRow {
   full_name: string | null;
   birth_date: string | null;
   active: boolean;
+  pension_discount_type?: 'none' | 'half' | 'full' | 'special' | null;
+  pension_custom_amount?: number | string | null;
   created_at: string;
 }
 
@@ -540,6 +551,8 @@ function normalizeStudentSummary(row: RawStudentSummaryRow): StudentSummary {
     full_name: fullName,
     birth_date: row.birth_date ?? null,
     active: Boolean(row.active),
+    pension_discount_type: row.pension_discount_type ?? 'none',
+    pension_custom_amount: row.pension_custom_amount == null ? null : Number(row.pension_custom_amount),
     created_at: row.created_at,
   };
 }
@@ -702,6 +715,8 @@ const STUDENT_WITH_ENROLLMENTS_SELECT = `
   full_name,
   birth_date,
   active,
+  pension_discount_type,
+  pension_custom_amount,
   created_at,
   enrollments (
     id,
@@ -1001,6 +1016,8 @@ export interface CreateStudentInput {
   dni?: string;
   student_code?: string;
   birth_date?: string;
+  pension_discount_type?: 'none' | 'half' | 'full' | 'special';
+  pension_custom_amount?: number;
   grade_id: string;
   section_id?: string;
   school_year_id?: string;
@@ -1048,6 +1065,8 @@ export async function createStudent(input: CreateStudentInput): Promise<Student>
       parent_name: input.parent_name?.trim() || null,
       parent_phone: input.parent_phone?.trim() || null,
       monthly_fee: Number(input.monthly_fee) || 0,
+      pension_discount_type: input.pension_discount_type ?? 'none',
+      pension_custom_amount: input.pension_custom_amount ?? null,
     };
     savePreviewStudents([...current, created]);
     const newObligations = createPreviewObligationsForStudent(created, created.monthly_fee);
@@ -1062,6 +1081,8 @@ export async function createStudent(input: CreateStudentInput): Promise<Student>
     first_names,
     last_names,
     active: true,
+    pension_discount_type: input.pension_discount_type ?? 'none',
+    pension_custom_amount: input.pension_discount_type === 'special' ? input.pension_custom_amount : null,
   };
   if (input.dni?.trim()) studentPayload.dni = input.dni.trim();
   if (input.student_code?.trim()) studentPayload.student_code = input.student_code.trim();
@@ -1192,8 +1213,11 @@ export async function updateStudent(
         updates.parent_phone !== undefined
           ? updates.parent_phone.trim() || null
           : existing.parent_phone,
-      monthly_fee:
-        updates.monthly_fee !== undefined ? Number(updates.monthly_fee) || 0 : existing.monthly_fee,
+      monthly_fee: updates.monthly_fee !== undefined ? Number(updates.monthly_fee) || 0 : existing.monthly_fee,
+      pension_discount_type: updates.pension_discount_type ?? existing.pension_discount_type ?? 'none',
+      pension_custom_amount: updates.pension_discount_type === 'special'
+        ? Number(updates.pension_custom_amount ?? existing.pension_custom_amount ?? 0)
+        : updates.pension_discount_type !== undefined ? null : existing.pension_custom_amount ?? null,
     };
     current[index] = updated;
     savePreviewStudents(current);
@@ -1228,6 +1252,10 @@ export async function updateStudent(
     studentPayload.birth_date = updates.birth_date.trim() || null;
   }
   if (updates.active !== undefined) studentPayload.active = updates.active;
+  if (updates.pension_discount_type !== undefined) {
+    studentPayload.pension_discount_type = updates.pension_discount_type;
+    studentPayload.pension_custom_amount = updates.pension_discount_type === 'special' ? updates.pension_custom_amount ?? null : null;
+  }
 
   if (Object.keys(studentPayload).length > 0) {
     const { error: updateError } = await supabase
@@ -1397,9 +1425,9 @@ export async function createPayment(
     if (isObligationPaid(obligation.status, obligation.balance_due) || obligation.balance_due <= 0) {
       throw new Error('Esta obligación ya se encuentra pagada en su totalidad.');
     }
-    if (Number(input.amount) > Number(obligation.balance_due) + 0.0001) {
+    if (Math.abs(Number(input.amount) - Number(obligation.balance_due)) > 0.0001) {
       throw new Error(
-        `El monto ingresado supera el saldo pendiente (S/ ${obligation.balance_due.toFixed(2)}).`
+        `No se permiten pagos parciales ni sobrepagos. Debes cancelar el saldo completo (S/ ${obligation.balance_due.toFixed(2)}).`
       );
     }
 
@@ -1448,27 +1476,35 @@ export async function createPayment(
     throw new Error('Esta obligación ya se encuentra pagada en su totalidad.');
   }
 
-  if (Number(input.amount) > currentBalance + 0.0001) {
+  if (Math.abs(Number(input.amount) - currentBalance) > 0.0001) {
     throw new Error(
-      `El monto no puede superar el saldo pendiente de la obligación (S/ ${currentBalance.toFixed(2)}).`
+      `No se permiten pagos parciales ni sobrepagos. Debes cancelar el saldo completo (S/ ${currentBalance.toFixed(2)}).`
     );
+  }
+
+  // The database RPC is the authoritative payment guard: it locks the obligation,
+  // validates the full outstanding balance, inserts the payment and writes the audit log.
+  const { data: paymentId, error: rpcError } = await supabase.rpc('fn_register_payment', {
+    p_obligation_id: input.obligation_id,
+    p_amount: Number(input.amount),
+    p_payment_method: input.payment_method,
+    p_payment_date: input.payment_date,
+    p_reference_number: input.reference_number?.trim() || null,
+    p_notes: input.notes?.trim() || null,
+  });
+
+  if (rpcError || !paymentId) {
+    throw new Error(`No se pudo registrar el pago: ${rpcError?.message ?? 'La base de datos no devolvió el identificador del pago.'}`);
   }
 
   const { data, error } = await supabase
     .from('payments')
-    .insert({
-      obligation_id: input.obligation_id,
-      amount: Number(input.amount),
-      payment_date: input.payment_date,
-      payment_method: input.payment_method,
-      reference_number: input.reference_number?.trim() || null,
-      notes: input.notes?.trim() || null,
-    })
     .select(PAYMENT_WITH_OBLIGATION_SELECT)
+    .eq('id', paymentId)
     .single();
 
   if (error || !data) {
-    throw new Error(`No se pudo registrar el pago: ${error?.message ?? 'Error desconocido'}`);
+    throw new Error(`El pago se registró, pero no se pudo recuperar su detalle: ${error?.message ?? 'Error desconocido'}`);
   }
 
   const rawPayment = data as unknown as RawPaymentRow;
@@ -1516,19 +1552,24 @@ export async function annulPayment(
     return updatedList.find((p) => p.id === id)!;
   }
 
+  // Annulments must also pass through the audited SECURITY DEFINER RPC.
+  const { error: rpcError } = await supabase.rpc('fn_annul_payment', {
+    p_payment_id: id,
+    p_reason: cleanReason,
+  });
+
+  if (rpcError) {
+    throw new Error(`No se pudo anular el pago: ${rpcError.message}`);
+  }
+
   const { data, error } = await supabase
     .from('payments')
-    .update({
-      status: 'anulado',
-      annulment_reason: cleanReason,
-      annulled_at: new Date().toISOString(),
-    })
-    .eq('id', id)
     .select(PAYMENT_WITH_OBLIGATION_SELECT)
+    .eq('id', id)
     .single();
 
   if (error || !data) {
-    throw new Error(`No se pudo anular el pago: ${error?.message ?? 'Error desconocido'}`);
+    throw new Error(`El pago fue anulado, pero no se pudo recuperar su detalle: ${error?.message ?? 'Error desconocido'}`);
   }
 
   const rawPayment = data as unknown as RawPaymentRow;

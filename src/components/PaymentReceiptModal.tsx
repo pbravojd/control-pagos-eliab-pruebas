@@ -124,10 +124,9 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
             )}
 
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2">
-              <dt className="text-slate-500">Grado y sección</dt>
+              <dt className="text-slate-500">Grado</dt>
               <dd className="font-medium text-slate-800 text-right">
                 {grade?.name ?? 'Sin grado'}
-                {section ? ` · Sección ${section.name}` : ''}
               </dd>
             </div>
 

@@ -71,6 +71,10 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
   const [selectedGradeId, setSelectedGradeId] = useState<string>(
     prefill?.gradeId ?? grades[0]?.id ?? ''
   );
+  const [selectedLevel, setSelectedLevel] = useState<string>(() => {
+    const initialGrade = grades.find((grade) => grade.id === (prefill?.gradeId ?? grades[0]?.id));
+    return (initialGrade ? getGradeLevelName(initialGrade) : '') || getOrderedLevels(grades)[0] || '';
+  });
   const [selectedStudentId, setSelectedStudentId] = useState<string>(prefill?.studentId ?? '');
   const [selectedObligationId, setSelectedObligationId] = useState<string>(
     prefill?.obligationId ?? ''
@@ -96,7 +100,11 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
   // Sync incoming prefill when navigating from Pending or Students view
   useEffect(() => {
     if (!prefill) return;
-    if (prefill.gradeId) setSelectedGradeId(prefill.gradeId);
+    if (prefill.gradeId) {
+      setSelectedGradeId(prefill.gradeId);
+      const prefilledGrade = grades.find((grade) => grade.id === prefill.gradeId);
+      if (prefilledGrade) setSelectedLevel(getGradeLevelName(prefilledGrade));
+    }
     if (prefill.studentId) {
       setSelectedStudentId(prefill.studentId);
       const studentObs = obligations.filter((o) => o.student_id === prefill.studentId);
@@ -125,7 +133,25 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
     onClearPrefill();
   }, [prefill, obligations, onClearPrefill]);
 
-  const effectiveGradeId = selectedGradeId || grades[0]?.id || '';
+  const orderedLevels = useMemo(() => getOrderedLevels(grades), [grades]);
+  const levelGrades = useMemo(
+    () => grades.filter((grade) => getGradeLevelName(grade) === selectedLevel),
+    [grades, selectedLevel]
+  );
+
+  useEffect(() => {
+    const currentGrade = grades.find((grade) => grade.id === selectedGradeId);
+    if (currentGrade) {
+      const gradeLevel = getGradeLevelName(currentGrade);
+      if (gradeLevel !== selectedLevel) setSelectedLevel(gradeLevel);
+    } else if (!selectedLevel && orderedLevels.length > 0) {
+      setSelectedLevel(orderedLevels[0]);
+    }
+  }, [grades, selectedGradeId, selectedLevel, orderedLevels]);
+
+  const effectiveGradeId = levelGrades.some((grade) => grade.id === selectedGradeId)
+    ? selectedGradeId
+    : levelGrades[0]?.id ?? '';
 
   const gradeStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
@@ -143,7 +169,6 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
     () => grades.find((g) => g.id === effectiveGradeId) ?? null,
     [grades, effectiveGradeId]
   );
-  const orderedLevels = useMemo(() => getOrderedLevels(grades), [grades]);
 
   const studentObligations = useMemo(() => {
     if (!selectedStudent) return [];
@@ -187,8 +212,16 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
     return payments.filter((p) => p.obligation_id === selectedObligation.id);
   }, [payments, selectedObligation]);
 
+  const handleSelectLevel = (newLevel: string) => {
+    setSelectedLevel(newLevel);
+    const firstGrade = grades.find((grade) => getGradeLevelName(grade) === newLevel);
+    handleSelectGrade(firstGrade?.id ?? '');
+  };
+
   const handleSelectGrade = (newGradeId: string) => {
     setSelectedGradeId(newGradeId);
+    const nextGrade = grades.find((grade) => grade.id === newGradeId);
+    if (nextGrade) setSelectedLevel(getGradeLevelName(nextGrade));
     setSelectedStudentId('');
     setSelectedObligationId('');
     setAmount('');
@@ -237,10 +270,10 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
       (!isExonerated && selectedObligation.balance_due <= 0)
     : false;
   const numericAmount = Number(amount);
-  const isOverpayment =
+  const isIncorrectAmount =
     selectedObligation !== null &&
     !Number.isNaN(numericAmount) &&
-    numericAmount > selectedObligation.balance_due + 0.0001;
+    Math.abs(numericAmount - selectedObligation.balance_due) > 0.0001;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -280,10 +313,10 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
       return;
     }
 
-    if (isOverpayment) {
+    if (isIncorrectAmount) {
       setFeedback({
         type: 'error',
-        text: `El monto no puede superar el saldo pendiente (${formatSoles(
+        text: `No se permiten pagos parciales ni pagos por exceso. Debes cancelar el saldo completo (${formatSoles(
           selectedObligation.balance_due
         )}).`,
       });
@@ -353,50 +386,42 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-slate-900">Registrar pago</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Paso 1: Elige el grado. Paso 2: Toca el alumno. Paso 3: Elige la obligación (Matrícula, Cuota pedagógica o Pensiones) y registra el pago total o parcial.
+          Selecciona el nivel, el grado y el alumno. Luego elige qué obligación vas a cancelar.
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
         {/* Step 1 & 2: Grade + Student Selector */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-5">
-          <div>
+          <div className="space-y-3">
+            <label htmlFor="pay-level-select" className="block text-sm font-bold text-slate-900">
+              1. Selecciona el nivel educativo
+            </label>
+            <select
+              id="pay-level-select"
+              value={selectedLevel}
+              onChange={(e) => handleSelectLevel(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium text-slate-900 focus:border-[#0093B2] focus:outline-none focus:ring-2 focus:ring-[#0093B2]/20 min-h-[48px]"
+            >
+              {orderedLevels.map((level) => <option key={level} value={level}>{level}</option>)}
+            </select>
             <label htmlFor="pay-grade-select" className="block text-sm font-bold text-slate-900">
-              1. Selecciona el grado escolar
+              2. Selecciona el grado o año
             </label>
             <select
               id="pay-grade-select"
               value={effectiveGradeId}
               onChange={(e) => handleSelectGrade(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium text-slate-900 focus:border-[#0093B2] focus:outline-none focus:ring-2 focus:ring-[#0093B2]/20 min-h-[48px]"
+              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium text-slate-900 focus:border-[#0093B2] focus:outline-none focus:ring-2 focus:ring-[#0093B2]/20 min-h-[48px]"
             >
-              {orderedLevels.map((level) => {
-                const levelGrades = grades.filter((g) => getGradeLevelName(g) === level);
-                if (levelGrades.length === 0) return null;
-                return (
-                  <optgroup key={level} label={level}>
-                    {levelGrades.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
-              {grades
-                .filter((g) => !getGradeLevelName(g))
-                .map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
+              {levelGrades.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
             </select>
           </div>
 
           <div className="mt-6">
             <div className="flex items-center justify-between">
               <p className="text-sm font-bold text-slate-900">
-                2. Alumnos en {selectedGrade?.name ?? 'este grado'} ({gradeStudents.length})
+                3. Selecciona un alumno ({gradeStudents.length})
               </p>
             </div>
 
@@ -451,12 +476,6 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                         <div className="min-w-0">
                           <p className="truncate text-sm font-bold">{student.full_name}</p>
                           <p className="mt-0.5 text-xs text-slate-500">
-                            {student.current_enrollment?.sections && (
-                              <>
-                                <span>Sección {student.current_enrollment.sections.name}</span>
-                                <span aria-hidden="true"> · </span>
-                              </>
-                            )}
                             <span
                               className={
                                 studentPending > 0
@@ -495,13 +514,10 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="flex flex-col gap-1 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-xs font-medium text-slate-500">3. Registrando pago para</p>
+                  <p className="text-xs font-medium text-slate-500">Alumno seleccionado</p>
                   <h3 className="text-xl font-bold text-slate-900">{selectedStudent.full_name}</h3>
                   <p className="text-sm text-slate-600">
                     {selectedGrade?.name}
-                    {selectedStudent.current_enrollment?.sections
-                      ? ` · Sección ${selectedStudent.current_enrollment.sections.name}`
-                      : ''}
                   </p>
                 </div>
                 {selectedObligation && (
@@ -529,7 +545,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                   {nonPensionObligations.length > 0 && (
                     <div>
                       <p className="text-xs font-semibold text-slate-600">
-                        Conceptos únicos de matrícula:
+                        Matrícula y cuota pedagógica:
                       </p>
                       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {nonPensionObligations.map((ob) => {
@@ -625,30 +641,6 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                     </div>
                   )}
 
-                  {/* Selected Obligation Summary */}
-                  {selectedObligation && (
-                    <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-center">
-                      <div>
-                        <p className="text-[11px] font-medium text-slate-500">Total obligación</p>
-                        <p className="text-sm font-bold text-slate-900 tabular-nums">
-                          {formatSoles(selectedObligation.amount_total)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] font-medium text-slate-500">Ya pagado</p>
-                        <p className="text-sm font-bold text-emerald-700 tabular-nums">
-                          {formatSoles(selectedObligation.amount_paid)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] font-medium text-slate-500">Saldo pendiente</p>
-                        <p className="text-sm font-bold text-amber-700 tabular-nums">
-                          {formatSoles(selectedObligation.balance_due)}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
                   {isExonerated && selectedObligation && (
                     <div
                       role="alert"
@@ -701,7 +693,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                         className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base font-bold text-slate-900 tabular-nums focus:border-[#0093B2] focus:outline-none disabled:bg-slate-100 min-h-[48px]"
                       />
                       <p className="mt-1 text-xs text-slate-500">
-                        Puedes ingresar un monto menor al saldo para registrar un pago parcial.
+                        Debes cancelar el saldo pendiente completo en un solo pago.
                       </p>
                     </div>
 
@@ -721,17 +713,22 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                     </div>
                   </div>
 
-                  {isOverpayment && selectedObligation && (
+                  {isIncorrectAmount && selectedObligation && (
                     <div
                       role="alert"
                       className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
                     >
                       <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
                       <div>
-                        <p className="font-bold">Sobrepago no permitido</p>
+                        <p className="font-bold">
+                          {numericAmount < selectedObligation.balance_due
+                            ? 'Pago parcial no permitido'
+                            : 'Sobrepago no permitido'}
+                        </p>
                         <p className="mt-0.5 text-xs text-red-800">
-                          El monto ingresado supera el saldo pendiente de{' '}
-                          {formatSoles(selectedObligation.balance_due)}.
+                          {numericAmount < selectedObligation.balance_due
+                            ? `El monto ingresado (${formatSoles(numericAmount)}) es menor que el saldo pendiente. Debes cancelar el saldo completo de ${formatSoles(selectedObligation.balance_due)} en un solo pago.`
+                            : `El monto ingresado (${formatSoles(numericAmount)}) supera el saldo pendiente de ${formatSoles(selectedObligation.balance_due)}.`}
                         </p>
                       </div>
                     </div>
@@ -799,7 +796,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
                       type="text"
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Ej. Pago parcial acordado con apoderado"
+                      placeholder="Ej. Pago realizado por el apoderado"
                       className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 focus:border-[#0093B2] focus:outline-none min-h-[44px]"
                     />
                   </div>
@@ -878,7 +875,7 @@ export const RegisterPaymentView: React.FC<RegisterPaymentViewProps> = ({
 
                   <button
                     type="submit"
-                    disabled={submitting || isExonerated || isFullyPaid || isOverpayment}
+                    disabled={submitting || isExonerated || isFullyPaid || isIncorrectAmount}
                     className="w-full rounded-xl bg-[#003B82] px-6 py-4 text-base font-bold text-white transition-colors hover:bg-[#002D66] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 min-h-[54px]"
                   >
                     {submitting ? 'Registrando pago...' : 'Confirmar y guardar pago'}
