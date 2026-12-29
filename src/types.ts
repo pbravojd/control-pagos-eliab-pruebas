@@ -20,6 +20,7 @@ export interface UserProfile {
 export type AppView =
   | 'dashboard'
   | 'students'
+  | 'student-directory'
   | 'register-payment'
   | 'payments'
   | 'pending'
