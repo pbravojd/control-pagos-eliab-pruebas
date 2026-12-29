@@ -63,7 +63,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   onOpenGuide,
   children,
 }) => {
-  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessView(userRole, item.id) && !(userRole === 'administrador' && ['register-payment', 'students', 'student-directory', 'pending', 'reports'].includes(item.id)));
+  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessView(userRole, item.id) && !(userRole === 'administrador' && ['register-payment', 'students', 'pending', 'reports'].includes(item.id)));
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const primaryMobileIds: AppView[] = userRole === 'docente' ? ['dashboard', 'attendance', 'grades', 'conduct'] : userRole === 'padre_de_familia' ? ['dashboard', 'payments', 'attendance', 'parent-teachers'] : ['dashboard', 'payments', 'attendance'];
   const primaryMobileItems = visibleNavItems.filter((item) => primaryMobileIds.includes(item.id));
