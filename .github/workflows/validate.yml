@@ -8,6 +8,7 @@ on:
       - fix/role-security-guards
       - integracion-academica-segura
       - fix/secure-payment-registration
+      - feat/student-directory-by-grade
   pull_request:
     branches:
       - main
