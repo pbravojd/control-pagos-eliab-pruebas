@@ -357,6 +357,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
+      {userRole === 'administrador' && <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div><div className="flex items-center gap-2"><Users className="h-5 w-5 text-teal-700" /><h3 className="text-base font-bold text-slate-900">Directorio de alumnos</h3></div><p className="mt-1 text-sm text-slate-500">{activeStudents.length} alumnos activos · consulta organizados por nivel y grado.</p></div>
+          <button type="button" onClick={() => onNavigate('student-directory')} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#003B82] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#002D66]">Ver todos los alumnos</button>
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          {['Inicial', 'Primaria', 'Secundaria'].map((level) => {
+            const levelGrades = grades.filter((grade) => getGradeLevelName(grade) === level);
+            const count = activeStudents.filter((student) => levelGrades.some((grade) => grade.id === student.grade_id)).length;
+            return <button key={level} type="button" onClick={() => onNavigate('student-directory')} className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-left hover:border-teal-300 hover:bg-teal-50/50"><span className="text-sm font-semibold text-slate-700">{level}</span><span className="text-sm font-bold tabular-nums text-slate-900">{count}</span></button>;
+          })}
+        </div>
+      </section>}
+
       {/* Administrative quick actions */}
       {userRole === 'administrador' && <section aria-labelledby="quick-actions-heading">
         <h3 id="quick-actions-heading" className="text-base font-bold text-slate-900">
