@@ -17,6 +17,7 @@ import { RegisterPaymentView } from './components/RegisterPaymentView';
 import { ReportsView } from './components/ReportsView';
 import { SidebarLayout } from './components/SidebarLayout';
 import { StudentsView } from './components/StudentsView';
+import { StudentDirectoryView } from './components/StudentDirectoryView';
 import { SupabaseGuideModal } from './components/SupabaseGuideModal';
 import {
   annulPayment,
@@ -448,6 +449,8 @@ export default function App() {
                 onClearSampleData={handleClearSampleData}
               />
             ) : null}
+
+            {currentView === 'student-directory' && userRole === 'administrador' && <StudentDirectoryView grades={grades} students={students} />}
 
             {currentView === 'students' && (
               <StudentsView

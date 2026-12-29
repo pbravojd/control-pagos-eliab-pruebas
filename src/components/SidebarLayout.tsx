@@ -39,7 +39,8 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'dashboard', label: 'Panel principal', mobileLabel: 'Inicio', icon: LayoutDashboard },
   { id: 'register-payment', label: 'Registrar pago', mobileLabel: 'Cobrar', icon: PlusCircle },
-  { id: 'students', label: 'Registro de alumnos', mobileLabel: 'Alumnos', icon: Users },
+  { id: 'students', label: 'Registro de alumnos', mobileLabel: 'Registrar', icon: Users },
+  { id: 'student-directory', label: 'Directorio de alumnos', mobileLabel: 'Directorio', icon: GraduationCap },
   { id: 'payments', label: 'Consulta de pagos', mobileLabel: 'Pagos', icon: CreditCard },
   { id: 'pending', label: 'Alumnos pendientes', mobileLabel: 'Faltan', icon: AlertCircle },
   { id: 'reports', label: 'Reportes', mobileLabel: 'Reportes', icon: BarChart3 },
@@ -62,12 +63,12 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   onOpenGuide,
   children,
 }) => {
-  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessView(userRole, item.id) && !(userRole === 'administrador' && ['register-payment', 'students', 'pending', 'reports'].includes(item.id)));
+  const visibleNavItems = NAV_ITEMS.filter((item) => canAccessView(userRole, item.id) && !(userRole === 'administrador' && ['register-payment', 'students', 'student-directory', 'pending', 'reports'].includes(item.id)));
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const primaryMobileIds: AppView[] = userRole === 'docente' ? ['dashboard', 'attendance', 'grades', 'conduct'] : userRole === 'padre_de_familia' ? ['dashboard', 'payments', 'attendance', 'parent-teachers'] : ['dashboard', 'payments', 'attendance'];
   const primaryMobileItems = visibleNavItems.filter((item) => primaryMobileIds.includes(item.id));
   const secondaryMobileItems = visibleNavItems.filter((item) => !primaryMobileIds.includes(item.id));
-  const managementIds: AppView[] = ['students', 'attendance', 'grades', 'conduct', 'course-assignments', 'teacher-profile'];
+  const managementIds: AppView[] = ['students', 'student-directory', 'attendance', 'grades', 'conduct', 'course-assignments', 'teacher-profile'];
   const financeIds: AppView[] = ['register-payment', 'payments', 'pending', 'reports', 'parent-access', 'parent-teachers'];
   const managementItems = visibleNavItems.filter((item) => managementIds.includes(item.id));
   const financeItems = visibleNavItems.filter((item) => financeIds.includes(item.id));
@@ -168,7 +169,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
 
       {/* Main Content */}
       <main className="relative z-10 pb-24 lg:pb-10 lg:pl-64">
-        <div className={`mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8 ${['register-payment', 'students', 'payments', 'pending', 'reports', 'attendance', 'grades'].includes(currentView) ? 'eliab-modern-ui' : ''}`}>{children}</div>
+        <div className={`mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8 ${['register-payment', 'students', 'student-directory', 'payments', 'pending', 'reports', 'attendance', 'grades'].includes(currentView) ? 'eliab-modern-ui' : ''}`}>{children}</div>
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
